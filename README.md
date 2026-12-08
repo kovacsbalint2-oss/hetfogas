@@ -20,6 +20,20 @@ Az `app/index.html` Claude-artifactként fut. A következő funkciók a Claude f
 
 Claude nélkül a mintahét, a hozzávalók, a rövid elkészítési lépések, a bevásárlólista és a beállítások érhetők el; az állapot a böngésző `localStorage`-ében marad.
 
+## Tesztek
+
+| Fájl | Mit csinál |
+| --- | --- |
+| `tests/app.test.js` | Füstteszt szimulált böngészőben (jsdom). A Claude- és a Kifli-hívásokat utánzatok helyettesítik. Ellenőrzi a mintahetet, a heti szabályokat, az árlekérést, a bevásárlólistát, a kosártöltést, az Elkészítés nézetet és a visszajelzést. |
+| `tests/screenshots.py` | Képernyőképeket készít az alkalmazásról és a bemutatkozó oldalról a `tests/out` mappába (Playwright). |
+
+```
+npm install
+npm test
+```
+
+A teszt nem hív valódi Kifli- vagy Claude-szolgáltatást, ezért azt nem igazolja, hogy az élő integráció működik.
+
 ## Állapot
 
 - A Kifli-integráció a Kifli hivatalos MCP szerverére (`mcp.kifli.hu`) épül. A rendelést az alkalmazás nem adja le: a kosarat tölti, az időpont és a fizetés a Kiflin marad.

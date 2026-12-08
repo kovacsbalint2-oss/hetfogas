@@ -1,0 +1,6 @@
+{
+  "name": "hetfogas",
+  "private": true,
+  "scripts": { "test": "node tests/app.test.js" },
+  "devDependencies": { "jsdom": "^25.0.1" }
+}
