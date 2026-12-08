@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hétfogás</title>
+<meta name="claude:search" content="Heti menütervező családoknak: hét reggeli és hét vacsora, mindegyik legfeljebb 20 perces, gyerekbarát recepttel. Az ételek cserélhetők, a hozzávalókból összevont bevásárlólista készül, a beállításokban megadható a család, a tiltólista és az alapkészlet. Telefonra tervezett, Hétfogás néven, napsárga és kobaltkék színvilágú, rajzolt tányéros meal planner.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Onest:wght@400;500;600&display=swap">
+<style>
+/* Terv: kék-fehér porcelán a napsárga konyhaasztalon. Tömör, nagy betű, színes naptálcák, rajzolt tányérok. Egyoszlopos, telefonra. */
+:root{--bg:#fbfcf8;--surface:#ffffff;--ink:#101737;--muted:#4f587a;--line:rgba(16,23,55,.15);--accent:#1f43b0;--on-accent:#ffffff;--tag:#e8442a;--good:#1e8a4c;--warn:#b26a00;--sun:#ffc93c;--t1:#dfe7ff;--t2:#fff1c4;--t3:#ffe1d9;
+--display:"Bricolage Grotesque","Arial Black",system-ui,sans-serif;--body:"Onest",system-ui,-apple-system,"Segoe UI",sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0c1230;--surface:#161e47;--ink:#f1f3fc;--muted:#a9b1d0;--line:rgba(241,243,252,.18);--accent:#9db0ff;--on-accent:#0c1230;--tag:#ff6a4d;--good:#6cc48f;--warn:#e0a94a;--t1:#1a2456;--t2:#3a3110;--t3:#44211a}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0c1230;--surface:#161e47;--ink:#f1f3fc;--muted:#a9b1d0;--line:rgba(241,243,252,.18);--accent:#9db0ff;--on-accent:#0c1230;--tag:#ff6a4d;--good:#6cc48f;--warn:#e0a94a;--t1:#1a2456;--t2:#3a3110;--t3:#44211a}
+*{box-sizing:border-box}html,body{height:100%}
+body{margin:0;color:var(--ink);background:var(--bg);font:400 16px/1.5 var(--body)}
+h1,h2,h3{font-family:var(--display);font-weight:800;margin:0;text-wrap:balance;line-height:1;letter-spacing:-.03em}
+button,input,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--tag);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+[hidden]{display:none!important}
+.wrap{max-width:560px;margin:0 auto;padding:18px 14px 104px}
+.muted{color:var(--muted)}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{border:2px solid var(--ink);background:none;border-radius:999px;padding:10px 16px;font-weight:600;line-height:1.2}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn.small{padding:8px 13px;font-size:14px}
+.btn.quiet{border-color:transparent;padding-left:6px;padding-right:6px;text-decoration:underline;text-underline-offset:3px}
+.btn[disabled]{opacity:.45;cursor:default}
+.btn[aria-pressed="true"]{background:var(--good);border-color:var(--good);color:#fff}
+.status{font-size:14.5px;margin:0 0 12px;padding:12px 16px;border-radius:18px;background:var(--t1);font-weight:500}
+.status a{color:var(--accent);font-weight:600}
+.brand{font:800 20px/1 var(--display);letter-spacing:-.04em;display:flex;align-items:center;gap:7px;margin-bottom:14px}
+.brand svg{width:26px;height:26px}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:14px}
+.top h1{font-size:44px}.top p{margin:8px 0 0;font-size:14px}.top .btn{white-space:nowrap;flex:none}
+.hero{position:relative;overflow:hidden;background:var(--sun);color:#101737;border-radius:32px;padding:24px 20px 20px;margin:0 0 14px;min-height:230px;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.hero .when{font-size:14px;font-weight:600}
+.hero h2{font-size:36px;max-width:72%}
+.hero .why{margin:0;font-size:14.5px;max-width:60%;font-weight:500}
+.hero .art{position:absolute;right:-50px;bottom:-50px;width:210px;height:210px;filter:drop-shadow(0 14px 18px rgba(16,23,55,.3))}
+.hero .foot{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:auto;padding-top:10px;max-width:62%}
+.hero .btn{background:#1f43b0;color:#fff;border-color:#1f43b0}
+.hero .tag{margin:0}.hero .tag.none{display:none}
+.rules{display:flex;gap:6px;overflow-x:auto;margin:0 -14px 12px;padding:2px 14px;list-style:none;scrollbar-width:none}
+.rules li{white-space:nowrap;flex:none;font-size:13px;font-weight:600;padding:6px 12px 6px 10px;border-radius:999px;background:var(--t1);display:flex;align-items:center;gap:6px}
+.rules li::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--good)}
+.rules li.bad{background:var(--t3)}.rules li.bad::before{background:var(--warn)}
+.kbar{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 26px}.kbar .btn{flex:1 1 150px;padding:13px 16px}
+.day{margin-bottom:26px}
+.day h2{font-size:34px;margin:0 0 10px 4px}
+.tray{border-radius:32px;background:var(--t1);overflow:hidden}
+.day:nth-child(3n+2) .tray{background:var(--t2)}.day:nth-child(3n) .tray{background:var(--t3)}
+.meal{display:grid;grid-template-columns:96px 1fr;gap:4px 14px;padding:20px 18px}
+.meal+.meal{border-top:2px solid var(--bg)}
+.meal .art{width:96px;height:96px;grid-row:1;align-self:start;filter:drop-shadow(0 8px 10px rgba(16,23,55,.22))}
+.art svg{display:block;width:100%;height:100%}
+.meal .head{display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:600;color:var(--muted)}
+.meal .min{font-variant-numeric:tabular-nums;white-space:nowrap}
+.meal h3{font-size:23px;margin-top:4px;letter-spacing:-.02em;line-height:1.05}
+.meal .why{grid-column:1/-1;font-size:14.5px;margin:10px 0 0}
+.meal .foot{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin-top:12px}
+.meal .fbk{grid-column:1/-1;display:flex;gap:6px;margin-top:2px}
+.meal.no{opacity:.5}.meal.okd h3::after{content:" ✓";color:var(--good)}
+.nut{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,auto);justify-content:space-between;gap:6px;margin:12px 0 0;padding:10px 0;border-top:1.5px solid var(--line);border-bottom:1.5px solid var(--line)}
+.nut dt{font-size:11.5px;color:var(--muted)}.nut dd{margin:0;font-weight:600;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sheet .nut{margin-top:4px}
+.tag{grid-column:1/-1;justify-self:start;display:inline-flex;align-items:baseline;gap:8px;margin:12px 0 0 2px;padding:7px 16px 7px 26px;background:var(--tag);color:#fff;font-weight:600;font-size:15px;font-variant-numeric:tabular-nums;position:relative;transform:rotate(-1.5deg);clip-path:polygon(13px 0,100% 0,100% 100%,13px 100%,0 50%)}
+.tag::before{content:"";position:absolute;left:12px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:#fff}
+.tag small{font-weight:400;font-size:13px;opacity:.95}
+.tag.none{background:none;color:var(--muted);font-weight:400;font-size:13.5px;padding:0;margin-left:0;transform:none;clip-path:none}.tag.none::before{display:none}
+.vt{font-size:40px;margin:0 0 16px}
+.list{list-style:none;margin:0;padding:0;background:var(--t1);border-radius:28px;overflow:hidden}
+.list li{display:flex;gap:12px;align-items:center;padding:13px 16px;border-bottom:2px solid var(--bg)}
+.list li:last-child{border-bottom:0}.list label{flex:1;min-width:0;font-weight:500}.list input{width:22px;height:22px;accent-color:var(--accent);flex:none}
+.list .q{font-variant-numeric:tabular-nums;color:var(--muted);font-size:13px;text-align:right;white-space:nowrap}.list .q b{display:block;color:var(--ink);font-size:15px}
+.list .prod{display:block;font-size:13px;color:var(--muted);font-weight:400}
+.list input:checked+label{text-decoration:line-through;color:var(--muted)}
+.note{font-size:14px;margin:14px 2px}
+.sum{display:flex;justify-content:space-between;gap:12px;align-items:center;background:var(--sun);color:#101737;border-radius:24px;padding:16px 18px;margin:0 0 12px;font-size:14px;font-weight:500}
+.sum b{font:800 30px/1 var(--display);letter-spacing:-.03em;font-variant-numeric:tabular-nums;white-space:nowrap}.sum.over b{color:#c22a12}
+.field{display:flex;flex-direction:column;gap:5px;margin-bottom:16px}.field span{font-weight:600;font-size:14px}
+.field input,.field textarea{background:var(--surface);border:2px solid var(--line);border-radius:16px;padding:12px 14px;width:100%}
+.field small{color:var(--muted);font-size:13px}
+.tabs{position:fixed;left:10px;right:10px;bottom:10px;display:flex;background:var(--ink);border-radius:999px;padding:6px;margin-bottom:env(safe-area-inset-bottom);box-shadow:0 12px 24px -8px rgba(16,23,55,.5)}
+.tabs button{flex:1;border:0;background:none;padding:12px 4px;font-weight:600;color:var(--bg);border-radius:999px;opacity:.75}
+.tabs button[aria-selected="true"]{background:var(--sun);color:#101737;opacity:1}
+dialog{border:0;padding:0;width:min(560px,100%);max-width:100%;max-height:92%;margin:auto auto 0;border-radius:32px 32px 0 0;background:var(--surface);color:var(--ink)}
+dialog::backdrop{background:rgba(12,18,48,.6)}
+@keyframes up{from{transform:translateY(48px);opacity:0}}
+dialog[open]{animation:up .3s cubic-bezier(.2,.8,.2,1)}
+.sheet{padding:24px 18px 28px}.sheet h2{font-size:32px;margin-bottom:8px}
+.sheet h3{font:600 15px/1.3 var(--body);letter-spacing:0;color:var(--muted);margin:18px 0 6px}
+.sheet ul,.sheet ol{margin:0;padding-left:20px}.sheet li{margin-bottom:7px}
+.sheet .art{width:150px;height:150px;margin:0 0 12px -6px;filter:drop-shadow(0 10px 12px rgba(16,23,55,.25))}
+.kid{background:var(--t2);border-radius:16px;padding:10px 14px;margin:12px 0 0;font-size:15px}
+.cook .n{font-size:14px;font-weight:600;color:var(--accent)}
+.cook .big{font:700 27px/1.15 var(--display);letter-spacing:-.02em;margin:8px 0 12px}
+.cook .how{margin:0 0 12px;font-size:17px}.cook .meta{font-size:14.5px;color:var(--muted);margin:0 0 4px}
+.cook .nav{display:flex;gap:8px;margin-top:22px}.cook .nav .btn{flex:1;padding:14px}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <g id="rim"><circle cx="100" cy="100" r="96" fill="#fdfdfb"/><circle cx="100" cy="100" r="88" fill="none" stroke="#1f43b0" stroke-width="7" stroke-dasharray="2 9" stroke-linecap="round"/><circle cx="100" cy="100" r="79" fill="none" stroke="#1f43b0" stroke-width="1.5"/><circle cx="100" cy="100" r="66" fill="#f4f5ef"/></g>
+    <g id="leaf"><path d="M0 0c8-10 22-10 28 0c-6 10-20 10-28 0z" fill="#2f9e5b"/><path d="M3 0h22" stroke="#1f7a43" stroke-width="1.2"/></g>
+    <g id="floret"><rect x="-2.5" y="4" width="5" height="11" rx="2" fill="#7cc487"/><circle cx="-6" cy="2" r="7" fill="#2f9e5b"/><circle cx="6" cy="2" r="7" fill="#2f9e5b"/><circle cy="-5" r="8" fill="#39b06a"/></g>
+    <symbol id="p-salmon" viewBox="0 0 200 200"><use href="#rim"/>
+      <path d="M58 92c2-20 26-30 52-24s40 22 34 38-30 22-54 16-34-14-32-30z" fill="#f4845f"/><path d="M72 84c16 2 42 10 60 24M68 96c16 2 40 10 58 22M72 108c12 2 30 8 44 16" stroke="#fbc0ab" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <use href="#floret" transform="translate(132 70) scale(1.25)"/><use href="#floret" transform="translate(150 92) scale(1.05) rotate(20)"/><use href="#floret" transform="translate(120 52) rotate(-15)"/>
+      <rect x="62" y="124" width="17" height="17" rx="5" fill="#f29b38" transform="rotate(12 70 132)"/><rect x="84" y="134" width="17" height="17" rx="5" fill="#f7ae52" transform="rotate(-18 92 142)"/><rect x="108" y="132" width="16" height="16" rx="5" fill="#f29b38" transform="rotate(30 116 140)"/><rect x="72" y="146" width="15" height="15" rx="5" fill="#f7ae52" transform="rotate(40 80 154)"/>
+      <path d="M48 70a18 18 0 0 1 30-12l-14 16z" fill="#ffe27a" stroke="#f2c21d" stroke-width="3"/></symbol>
+    <symbol id="p-pasta" viewBox="0 0 200 200"><use href="#rim"/><circle cx="100" cy="100" r="52" fill="#d9412a"/><circle cx="100" cy="100" r="52" fill="none" stroke="#b9321f" stroke-width="3"/>
+      <g fill="#f6dfa6" stroke="#dcbd73" stroke-width="1.5"><rect x="66" y="74" width="34" height="12" rx="6" transform="rotate(-25 83 80)"/><rect x="98" y="66" width="34" height="12" rx="6" transform="rotate(18 115 72)"/><rect x="112" y="92" width="34" height="12" rx="6" transform="rotate(70 129 98)"/><rect x="62" y="100" width="34" height="12" rx="6" transform="rotate(40 79 106)"/><rect x="86" y="112" width="34" height="12" rx="6" transform="rotate(-10 103 118)"/><rect x="74" y="130" width="34" height="12" rx="6" transform="rotate(15 91 136)"/><rect x="88" y="88" width="34" height="12" rx="6" transform="rotate(-50 105 94)"/></g>
+      <use href="#leaf" transform="translate(92 96) rotate(-30)"/><use href="#leaf" transform="translate(110 122) rotate(40) scale(.8)"/>
+      <g fill="#fff6dc"><circle cx="78" cy="92" r="2.5"/><circle cx="122" cy="84" r="2.5"/><circle cx="130" cy="120" r="2.5"/><circle cx="96" cy="140" r="2.5"/><circle cx="70" cy="122" r="2.5"/><circle cx="108" cy="104" r="2.5"/></g></symbol>
+    <symbol id="p-egg" viewBox="0 0 200 200"><use href="#rim"/>
+      <path d="M54 96c-4-22 14-40 36-36s30 20 26 38-18 30-36 28-22-12-26-30z" fill="#fff" stroke="#e7e3d2" stroke-width="2"/><circle cx="84" cy="94" r="14" fill="#f6b21b"/><circle cx="80" cy="90" r="4" fill="#ffd96b"/>
+      <path d="M100 126c-2-16 12-28 28-24s22 16 18 28-14 20-26 18-18-8-20-22z" fill="#fff" stroke="#e7e3d2" stroke-width="2"/><circle cx="124" cy="126" r="11" fill="#f6b21b"/>
+      <circle cx="136" cy="72" r="13" fill="#e8442a"/><circle cx="136" cy="72" r="7" fill="#f47a5f"/><circle cx="118" cy="56" r="10" fill="#e8442a"/><circle cx="118" cy="56" r="5" fill="#f47a5f"/>
+      <path d="M48 128l34 6-10 28-30-14z" fill="#c98a45" stroke="#9d6529" stroke-width="3" stroke-linejoin="round"/><use href="#leaf" transform="translate(140 96) rotate(60) scale(.8)"/></symbol>
+    <symbol id="p-curry" viewBox="0 0 200 200"><use href="#rim"/><path d="M100 46a54 54 0 0 1 0 108z" fill="#ecd9a8"/><path d="M100 46a54 54 0 0 0 0 108z" fill="#f08c1f"/><path d="M100 46a54 54 0 0 0 0 108" fill="none" stroke="#d07412" stroke-width="3"/>
+      <g fill="#f8d684" stroke="#d9a93c" stroke-width="1.5"><circle cx="72" cy="78" r="7"/><circle cx="88" cy="96" r="7"/><circle cx="66" cy="104" r="7"/><circle cx="84" cy="124" r="7"/><circle cx="90" cy="66" r="7"/><circle cx="68" cy="130" r="6"/></g>
+      <use href="#leaf" transform="translate(58 90) rotate(-70)"/><use href="#leaf" transform="translate(76 112) rotate(20) scale(.9)"/><use href="#leaf" transform="translate(70 62) rotate(10) scale(.7)"/>
+      <g fill="#cdb57a"><circle cx="112" cy="70" r="2"/><circle cx="124" cy="82" r="2"/><circle cx="114" cy="96" r="2"/><circle cx="132" cy="100" r="2"/><circle cx="120" cy="116" r="2"/><circle cx="110" cy="132" r="2"/><circle cx="136" cy="120" r="2"/><circle cx="126" cy="136" r="2"/><circle cx="140" cy="88" r="2"/><circle cx="108" cy="112" r="2"/></g></symbol>
+    <symbol id="p-oats" viewBox="0 0 200 200"><use href="#rim"/><circle cx="100" cy="100" r="54" fill="#efdcb4"/><circle cx="100" cy="100" r="54" fill="none" stroke="#d9bf86" stroke-width="3"/>
+      <g fill="#fbe88f" stroke="#e3c64e" stroke-width="2"><circle cx="78" cy="80" r="12"/><circle cx="104" cy="70" r="12"/><circle cx="126" cy="88" r="12"/><circle cx="88" cy="106" r="12"/><circle cx="114" cy="112" r="12"/></g>
+      <g fill="#c9a94e"><circle cx="78" cy="80" r="2"/><circle cx="104" cy="70" r="2"/><circle cx="126" cy="88" r="2"/><circle cx="88" cy="106" r="2"/><circle cx="114" cy="112" r="2"/></g>
+      <g fill="#8a5a2b"><rect x="66" y="124" width="9" height="6" rx="2" transform="rotate(20 70 127)"/><rect x="92" y="134" width="9" height="6" rx="2" transform="rotate(-30 96 137)"/><rect x="118" y="132" width="9" height="6" rx="2" transform="rotate(50 122 135)"/><rect x="136" y="112" width="8" height="6" rx="2"/><rect x="62" y="100" width="8" height="6" rx="2" transform="rotate(70 66 103)"/><rect x="104" y="92" width="7" height="5" rx="2"/></g>
+      <g fill="#b5651d" opacity=".55"><circle cx="134" cy="72" r="1.6"/><circle cx="140" cy="100" r="1.6"/><circle cx="74" cy="60" r="1.6"/><circle cx="82" cy="134" r="1.6"/><circle cx="108" cy="142" r="1.6"/></g></symbol>
+    <symbol id="p-tortilla" viewBox="0 0 200 200"><use href="#rim"/>
+      <g stroke="#b9822f" stroke-width="3" stroke-linejoin="round"><path d="M50 104a44 44 0 0 1 88 0z" fill="#efc777" transform="rotate(-18 94 104)"/><path d="M70 140a40 40 0 0 1 80 0z" fill="#f3d089" transform="rotate(14 110 140)"/></g>
+      <g stroke="#9d6a22" stroke-width="3" stroke-linecap="round"><path d="M70 82l10 14M86 74l10 16M102 72l8 14" /><path d="M92 124l10 12M110 120l10 12M128 124l8 10"/></g>
+      <g fill="#ffd23f"><circle cx="146" cy="78" r="4.5"/><circle cx="154" cy="92" r="4.5"/><circle cx="140" cy="94" r="4.5"/><circle cx="150" cy="106" r="4.5"/></g>
+      <g fill="#8b2d24"><ellipse cx="56" cy="134" rx="6" ry="4.5"/><ellipse cx="62" cy="148" rx="6" ry="4.5" transform="rotate(30 62 148)"/><ellipse cx="48" cy="148" rx="6" ry="4.5" transform="rotate(-20 48 148)"/></g>
+      <use href="#leaf" transform="translate(132 60) rotate(-40) scale(.8)"/></symbol>
+    <symbol id="p-chicken" viewBox="0 0 200 200"><use href="#rim"/>
+      <g fill="#ecd9a8"><circle cx="128" cy="118" r="30"/></g><g fill="#cdb57a"><circle cx="118" cy="108" r="2"/><circle cx="132" cy="104" r="2"/><circle cx="142" cy="116" r="2"/><circle cx="124" cy="122" r="2"/><circle cx="136" cy="130" r="2"/><circle cx="116" cy="132" r="2"/><circle cx="146" cy="128" r="2"/><circle cx="128" cy="138" r="2"/></g>
+      <g fill="#e2aa5c" stroke="#b97f33" stroke-width="2"><rect x="52" y="70" width="46" height="16" rx="8" transform="rotate(-20 75 78)"/><rect x="58" y="92" width="46" height="16" rx="8" transform="rotate(-8 81 100)"/><rect x="54" y="114" width="46" height="16" rx="8" transform="rotate(10 77 122)"/></g>
+      <g stroke="#8f5c1f" stroke-width="2" stroke-linecap="round"><path d="M64 76l6 8M76 72l6 8M88 68l6 8M70 98l5 9M84 96l5 9M68 118l4 9M82 120l4 9"/></g>
+      <rect x="104" y="56" width="10" height="34" rx="5" fill="#e8442a" transform="rotate(30 109 73)"/><rect x="122" y="52" width="10" height="34" rx="5" fill="#ffc93c" transform="rotate(-12 127 69)"/><rect x="138" y="62" width="10" height="30" rx="5" fill="#e8442a" transform="rotate(48 143 77)"/>
+      <path d="M62 140a14 14 0 0 1 28 0z" fill="#7cc487" stroke="#2f9e5b" stroke-width="3"/><path d="M90 148a12 12 0 0 1 24 0z" fill="#7cc487" stroke="#2f9e5b" stroke-width="3" transform="rotate(20 102 148)"/></symbol>
+    <symbol id="p-yogurt" viewBox="0 0 200 200"><use href="#rim"/><circle cx="100" cy="100" r="54" fill="#fff" stroke="#e3e0d2" stroke-width="3"/><path d="M62 96c14-18 34 6 46-8s26-4 30 8" fill="none" stroke="#efeadb" stroke-width="5" stroke-linecap="round"/>
+      <g fill="#5b3f9c"><circle cx="78" cy="80" r="8"/><circle cx="96" cy="72" r="8"/><circle cx="118" cy="120" r="8"/><circle cx="88" cy="126" r="7"/></g><g fill="#7d5fc4"><circle cx="76" cy="78" r="2.5"/><circle cx="94" cy="70" r="2.5"/><circle cx="116" cy="118" r="2.5"/></g>
+      <g fill="#d62f47"><circle cx="120" cy="80" r="9"/><circle cx="134" cy="100" r="8"/><circle cx="70" cy="108" r="8"/></g><g fill="#f0748a"><circle cx="118" cy="78" r="2.5"/><circle cx="132" cy="98" r="2.5"/><circle cx="68" cy="106" r="2.5"/></g>
+      <g fill="#e3c488"><ellipse cx="100" cy="100" rx="6" ry="3.5" transform="rotate(20 100 100)"/><ellipse cx="108" cy="140" rx="6" ry="3.5" transform="rotate(-30 108 140)"/><ellipse cx="140" cy="122" rx="6" ry="3.5" transform="rotate(60 140 122)"/><ellipse cx="62" cy="92" rx="6" ry="3.5" transform="rotate(-50 62 92)"/><ellipse cx="104" cy="56" rx="6" ry="3.5"/><ellipse cx="84" cy="100" rx="5" ry="3" transform="rotate(80 84 100)"/></g>
+      <use href="#leaf" transform="translate(98 88) rotate(-20) scale(.7)"/></symbol>
+    <symbol id="p-salad" viewBox="0 0 200 200"><use href="#rim"/>
+      <g fill="#39b06a"><circle cx="78" cy="78" r="24"/><circle cx="120" cy="74" r="24"/><circle cx="134" cy="112" r="24"/><circle cx="98" cy="130" r="24"/><circle cx="66" cy="112" r="22"/></g><g fill="#2f9e5b"><circle cx="100" cy="100" r="26"/><circle cx="86" cy="62" r="10"/><circle cx="142" cy="92" r="10"/></g>
+      <g fill="#e8442a"><circle cx="76" cy="84" r="10"/><circle cx="126" cy="124" r="10"/><circle cx="118" cy="68" r="9"/></g><g fill="#f47a5f"><circle cx="76" cy="84" r="5"/><circle cx="126" cy="124" r="5"/><circle cx="118" cy="68" r="4.5"/></g>
+      <g fill="#fff" stroke="#e3e0d2" stroke-width="1.5"><rect x="92" y="92" width="14" height="14" rx="3" transform="rotate(15 99 99)"/><rect x="62" y="110" width="13" height="13" rx="3" transform="rotate(-20 68 116)"/><rect x="134" y="96" width="13" height="13" rx="3" transform="rotate(35 140 102)"/><rect x="96" y="134" width="13" height="13" rx="3"/></g>
+      <g fill="#bfe6a8" stroke="#6fbf73" stroke-width="2"><circle cx="100" cy="64" r="8"/><circle cx="80" cy="134" r="8"/><circle cx="146" cy="126" r="7"/></g></symbol>
+  </defs>
+</svg>
+<div class="wrap">
+<div class="brand"><svg aria-hidden="true"><use href="#p-egg"/></svg>Hétfogás</div>
+
+<header class="top">
+  <div><h1 id="title">A hét menüje</h1><p class="muted" id="sub">Mintahét. Készíts sajátot a beállításaitok alapján.</p></div>
+  <button class="btn primary" id="gen">Új hét</button>
+</header>
+<div id="hero"></div>
+<ul class="rules" id="rules" aria-label="Heti szabályok"></ul>
+<div class="kbar" id="wbar"><button class="btn" id="price2">Mennyibe kerül? Árak a Kifliről</button></div>
+<p class="status" id="status" role="status" hidden></p>
+
+<main id="v-week"></main>
+
+<section id="v-list" hidden>
+  <div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 class="vt" style="margin:0">Bevásárlás</h2><button class="btn small" id="copy">Lista másolása</button></div>
+  <div class="kbar"><button class="btn primary" id="price">Árak lekérése a Kifliről</button><button class="btn" id="cart" hidden>Kosárba teszem a Kiflin</button></div>
+  <p class="status" id="kstatus" role="status" hidden></p>
+  <div class="sum" id="sum" hidden><span id="sumlabel"></span><b id="sumval"></b></div>
+  <ul class="list" id="shop"></ul>
+  <p class="note muted">Az alapkészlet tételei (Beállítások) nem szerepelnek a listán. A termékeket a Kifli kínálatából Claude választja ki; a kosárban bármelyiket kicserélheted. Időpontot választani és fizetni a Kifli felületén kell.</p>
+</section>
+
+<section id="v-set" hidden>
+  <h2 class="vt">Beállítások</h2>
+  <label class="field"><span>Felnőttek száma</span><input id="s-adults" type="number" min="1" max="6" inputmode="numeric"></label>
+  <label class="field"><span>Gyerekek kora</span><input id="s-kids" type="text"><small>Vesszővel elválasztva, például: 2, 5</small></label>
+  <label class="field"><span>Amit nem eszünk</span><textarea id="s-ban" rows="2"></textarea><small>Alapanyagok vagy ételek, vesszővel elválasztva</small></label>
+  <label class="field"><span>Konyhai eszközök</span><input id="s-tools" type="text"></label>
+  <label class="field"><span>Alapkészlet otthon</span><textarea id="s-pantry" rows="2"></textarea><small>Ezek nem kerülnek a bevásárlólistára</small></label>
+  <label class="field"><span>Heti keret (Ft)</span><input id="s-budget" type="number" min="0" step="1000" inputmode="numeric"></label>
+  <button class="btn primary" id="save">Mentés</button> <span class="muted" id="saved" role="status"></span>
+  <p class="note muted" id="liked"></p>
+</section>
+
+</div>
+
+<nav class="tabs" role="tablist">
+  <button role="tab" data-v="week" aria-selected="true">Hét</button>
+  <button role="tab" data-v="list" aria-selected="false">Bevásárlás</button>
+  <button role="tab" data-v="set" aria-selected="false">Beállítások</button>
+</nav>
+<dialog id="dlg" aria-labelledby="d-name"><div class="sheet" id="sheet"></div></dialog>
+
+<script>
+"use strict";
+const M=(name,min,cat,why,kid,ing,steps)=>({id:Math.random().toString(36).slice(2,9),name,min,cat,why,kid,ing:ing.map(([n,q,u])=>({n,q,u})),steps,fb:null});
+const SAMPLE={sample:true,days:[
+{b:M("Zabkása banánnal és darált dióval",10,"gabona","Lassan felszívódó szénhidrát és rost, délig eltelít.","A diót darálva add, a banánt karikázd fel.",[["zabpehely",160,"g"],["tej",600,"ml"],["banán",2,"db"],["darált dió",40,"g"],["fahéj",1,"tk"]],["A zabpelyhet a tejjel 5 percig főzd, közben kevergesd.","Vedd le a tűzről, 2 percig hagyd állni.","Tálald banánkarikával, darált dióval és fahéjjal."]),
+ d:M("Lazac tepsiben brokkolival és édesburgonyával",20,"hal","Omega-3 zsírsav a halból, rost és vitamin a zöldségből, egy tepsin.","A lazacot villával szedd szét, és nézd át, hogy nincs-e benne szálka.",[["lazacfilé",500,"g"],["brokkoli",400,"g"],["édesburgonya",500,"g"],["olívaolaj",2,"ek"],["citrom",1,"db"]],["Melegítsd elő a sütőt 220 fokra. Az édesburgonyát vágd 1 cm-es kockákra, a brokkolit rózsáira.","A zöldséget olajjal és kevés sóval forgasd össze a tepsin, süsd 8 percig.","Tedd mellé a lazacot, süsd további 10 percig.","Tálalás előtt csepegtess rá citromot."])},
+{b:M("Görög joghurt bogyós gyümölccsel és zabpehellyel",5,"tejtermek","Sok fehérje, hozzáadott cukor nélkül.","Az áfonyát a kisebbnek vágd félbe.",[["görög joghurt",600,"g"],["fagyasztott bogyós gyümölcs",250,"g"],["zabpehely",80,"g"],["méz",2,"tk"]],["A gyümölcsöt előző este tedd a hűtőbe kiolvadni, vagy 1 percig melegítsd.","Adagold a joghurtot tálkákba, szórd rá a zabpelyhet és a gyümölcsöt.","A felnőtteknek és az 5 évesnek csorgass rá kevés mézet."]),
+ d:M("Vöröslencsés paradicsomos tészta",20,"huvelyes","A lencse növényi fehérjét és vasat ad, a szószban észrevétlen.","A szószt botmixerrel simára turmixolhatod.",[["teljes kiőrlésű penne",350,"g"],["vöröslencse",150,"g"],["passzírozott paradicsom",500,"g"],["sárgarépa",2,"db"],["fokhagyma",2,"gerezd"],["parmezán",40,"g"]],["Tedd fel a tésztavizet. A répát reszeld le, a fokhagymát zúzd össze.","Kevés olajon pirítsd 2 percig a répát és a fokhagymát, add hozzá a lencsét, a paradicsomot és 3 dl vizet. Főzd 12 percig.","Közben főzd meg a tésztát.","Keverd össze, reszelj rá parmezánt."])},
+{b:M("Rántotta paradicsommal, teljes kiőrlésű kenyérrel",10,"tojas","Teljes értékű fehérje és rostos kenyér.","A koktélparadicsomot negyedeld.",[["tojás",6,"db"],["koktélparadicsom",200,"g"],["teljes kiőrlésű kenyér",6,"szelet"],["vaj",15,"g"]],["Verd fel a tojásokat egy csipet sóval.","Olvaszd meg a vajat, közepes lángon, lassan kevergetve süsd a tojást 3 percig.","Tálald pirítóssal és paradicsommal."]),
+ d:M("Csirkés-zöldséges serpenyős kuszkusszal",20,"szarnyas","Sovány fehérje sok színes zöldséggel, teljes kiőrlésű körettel.","A szójaszószt a végén, a felnőttek adagjára add.",[["csirkemell",500,"g"],["cukkini",1,"db"],["kaliforniai paprika",2,"db"],["sárgarépa",2,"db"],["teljes kiőrlésű kuszkusz",250,"g"],["csökkentett sótartalmú szójaszósz",2,"ek"]],["Forralj fel 3,5 dl vizet, öntsd a kuszkuszra, fedd le.","A csirkét és a zöldségeket vágd vékony csíkokra.","Forró serpenyőben süsd a csirkét 5 percig, add hozzá a zöldségeket, pirítsd további 6 percig.","Villával lazítsd fel a kuszkuszt, és tálald a csirkével."])},
+{b:M("Túrókrém zöldséghasábokkal és kenyérrel",8,"tejtermek","Fehérjedús, és már reggel van zöldség a tányéron.","A répát vékony hasábokra vágd, a 2 évesnek reszeld.",[["tehéntúró",400,"g"],["natúr joghurt",150,"g"],["snidling",1,"csomó"],["kígyóuborka",1,"db"],["sárgarépa",2,"db"],["teljes kiőrlésű kenyér",6,"szelet"]],["A túrót villával törd össze, keverd el a joghurttal és az aprított snidlinggel.","Vágd hasábokra az uborkát és a répát.","Kend a krémet a kenyérre, a zöldséget add mellé."]),
+ d:M("Enyhe csicseriborsós-spenótos curry bulgurral",20,"huvelyes","Hüvelyes és leveles zöld egy lábasban, sok rosttal.","Csak enyhe curryport használj, a csípőset a felnőttek külön adják hozzá. A csicseriborsót a 2 évesnek nyomd szét.",[["csicseriborsó konzerv",2,"db"],["bébispenót",200,"g"],["kókusztej",400,"ml"],["passzírozott paradicsom",300,"g"],["bulgur",250,"g"],["enyhe curry fűszerkeverék",2,"tk"]],["Tedd fel a bulgurt dupla mennyiségű vízben, főzd 12 percig.","Egy lábasban melegítsd fel a currypor felét kevés olajon, öntsd rá a paradicsomot és a kókusztejet.","Add hozzá a leöblített csicseriborsót, főzd 8 percig.","A végén keverd bele a spenótot, amíg összeesik."])},
+{b:M("Banános-zabos palacsinta",15,"gabona","Liszt és cukor nélkül, a banán édesít.","Kis korongokat süss, kézzel is ehető.",[["banán",3,"db"],["tojás",3,"db"],["zabpehely",150,"g"],["natúr joghurt",200,"g"]],["Turmixold simára a banánt, a tojást és a zabpelyhet.","Kevés olajon süss kis korongokat, oldalanként 2 percig.","Joghurttal tálald."]),
+ d:M("Tonhalas tészta zöldborsóval",15,"hal","A hét második hala, kamrából is elkészíthető.","Semmi külön teendő, enyhe ízű.",[["teljes kiőrlésű fusilli",350,"g"],["tonhal konzerv (sós lében)",3,"db"],["fagyasztott zöldborsó",300,"g"],["natúr krémsajt",150,"g"],["citrom",1,"db"]],["Főzd meg a tésztát, az utolsó 3 percre add hozzá a borsót.","Szűrd le, egy merőkanál főzővizet tegyél félre.","Keverd el a krémsajtot a főzővízzel és a citrom levével, forgasd bele a tésztát és a lecsepegtetett tonhalat."])},
+{b:M("Avokádós-tojásos pirítós",10,"tojas","Jó zsírok az avokádóból, fehérje a tojásból.","A tojást villával törd rá a kenyérre.",[["teljes kiőrlésű kenyér",6,"szelet"],["avokádó",2,"db"],["tojás",4,"db"],["citrom",1,"db"]],["A tojásokat főzd 8 percig, hűtsd le, pucold meg.","Az avokádót villával törd össze a citrom levével.","Kend a pirítósra, tedd rá a szeletelt tojást."]),
+ d:M("Darált marhás-babos tortilla serpenyőben",20,"voroshus","Kevés vörös hús, babbal és zöldséggel nyújtva.","Chili nélkül készül, a felnőttek utólag fűszerezik.",[["darált marhahús",350,"g"],["vörösbab konzerv",1,"db"],["csemegekukorica konzerv",1,"db"],["passzírozott paradicsom",300,"g"],["teljes kiőrlésű tortilla",6,"db"],["reszelt sajt",100,"g"]],["Pirítsd le a darált húst 6 perc alatt.","Add hozzá a leöblített babot, a kukoricát és a paradicsomot, főzd 6 percig.","Töltsd a tortillákba, szórd meg sajttal, hajtsd félbe.","Száraz serpenyőben pirítsd oldalanként 1 percig."])},
+{b:M("Éjszakai zab almával és fahéjjal",5,"gabona","Előző este elkészül, reggel csak ki kell venni.","Az almát reszelve add hozzá.",[["zabpehely",200,"g"],["tej",500,"ml"],["natúr joghurt",200,"g"],["alma",2,"db"],["fahéj",1,"tk"]],["Előző este keverd össze a zabpelyhet, a tejet, a joghurtot és a fahéjat.","Tedd a hűtőbe éjszakára.","Reggel reszeld rá az almát."]),
+ d:M("Zöldséges frittata salátával",20,"tojas","Húsmentes vacsora teljes értékű fehérjével.","Szeletekre vágva kézből is ehető.",[["tojás",8,"db"],["cukkini",1,"db"],["bébispenót",100,"g"],["feta sajt",100,"g"],["jégsaláta",1,"fej"],["teljes kiőrlésű kenyér",4,"szelet"]],["Melegítsd elő a sütő grillfokozatát. A cukkinit reszeld le, nyomkodd ki a levét.","Sütőálló serpenyőben pirítsd 3 percig a cukkinit, add hozzá a spenótot.","Öntsd rá a felvert tojást, morzsold rá a fetát, süsd 4 percig a tűzhelyen.","Tedd a grill alá 4 percre. Salátával és kenyérrel tálald."])}
+]};
+const NUT=[[430,16,58,15,7],[520,34,38,25,7],[330,20,32,13,5],[560,27,92,8,14],[380,21,30,19,5],[510,42,58,9,9],[340,24,36,10,6],[620,21,78,24,15],[390,17,56,10,6],[560,36,74,12,11],[410,16,30,25,9],[640,36,62,26,11],[400,16,62,10,8],[450,28,22,27,4]];
+const nutOf=a=>({kcal:a[0],p:a[1],c:a[2],f:a[3],r:a[4]});
+SAMPLE.days.forEach((d,i)=>{d.b.nut=nutOf(NUT[2*i]);d.d.nut=nutOf(NUT[2*i+1])});
+function fixNut(w){const by=new Map(SAMPLE.days.flatMap(d=>[d.b,d.d]).map(m=>[m.name,m.nut]));for(const d of w.days)for(const m of[d.b,d.d])if(!m.nut&&by.has(m.name))m.nut=by.get(m.name)}
+function cleanNut(n){if(!n||!(Number(n.kcal)>0))return null;const r=x=>Math.max(0,Math.round(Number(x)||0));return{kcal:r(n.kcal),p:r(n.p),c:r(n.c),f:r(n.f),r:r(n.r)}}
+let nutState="";
+async function fillNut(){const all=S.week.days.flatMap(d=>[d.b,d.d]),miss=all.filter(m=>!m.nut);if(!miss.length||nutState==="run")return;nutState="run";render();
+  try{let r=await ask(`Becsüld meg az alábbi ételek tápértékét egy felnőtt adagra. A hozzávalók mennyisége az egész családnak szól (${S.settings.adults} felnőtt, gyerekek életkora: ${S.settings.kids}).
+Ételek: ${JSON.stringify(miss.map((m,i)=>({i,name:m.name,ing:m.ing})))}
+Válasz kizárólag JSON tömb, minden ételre egy elem: [{"i":0,"kcal":450,"p":25,"c":50,"f":15,"r":8}] (fehérje p, szénhidrát c, zsír f, rost r grammban).`,"quick");
+    if(r&&!Array.isArray(r))r=Object.values(r).find(Array.isArray)||[];
+    for(const a of r||[]){const m=miss[Number(a.i)],n=cleanNut(a);if(m&&n)m.nut=n}
+    nutState=all.some(m=>!m.nut)?"fail":"";persist()}catch(e){nutState="fail"}
+  render()}
+function nutRow(m){if(!m.nut)return nutState==="run"?h("p",{class:"tag none"},"Tápérték számítása…"):h("p",{class:"tag none"},h("button",{class:"btn small quiet",onclick:fillNut},"Tápérték kiszámítása"));return h("dl",{class:"nut"},[["kalória",m.nut.kcal+" kcal"],["fehérje",m.nut.p+" g"],["szénhidrát",m.nut.c+" g"],["zsír",m.nut.f+" g"],["rost",m.nut.r+" g"]].map(([l,v])=>h("div",{},h("dt",{},l),h("dd",{},v))))}
+const DAYS=["Hétfő","Kedd","Szerda","Csütörtök","Péntek","Szombat","Vasárnap"];
+const DEF={adults:2,kids:"2, 5",ban:"",tools:"tűzhely, sütő, botmixer",pantry:"olívaolaj, só, bors, fahéj, méz, vaj, fokhagyma",budget:45000};
+let S={settings:{...DEF},week:SAMPLE,banned:[],liked:[],done:{},kifli:null};
+const $=id=>document.getElementById(id);
+function h(tag,attrs,...kids){const e=document.createElement(tag);for(const k in attrs||{}){const v=attrs[k];if(k==="class")e.className=v;else if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else if(v===true)e.setAttribute(k,"");else if(v!==false&&v!=null)e.setAttribute(k,v)}for(const c of kids.flat()){if(c==null||c===false)continue;e.append(c.nodeType?c:document.createTextNode(String(c)))}return e}
+
+/* --- tárolás: megosztott db, ha van; különben a böngésző --- */
+let db=null,busy=false;
+function local(save){try{if(save)localStorage.setItem("menu-state",JSON.stringify(S));else{const r=localStorage.getItem("menu-state");if(r)return JSON.parse(r)}}catch(e){}return null}
+async function persist(){local(true);if(!db)return;try{await db.doc("app/state").set({json:JSON.stringify(S)})}catch(e){}}
+function adopt(v){if(v&&v.week&&Array.isArray(v.week.days)&&v.week.days.length===7){S={...S,...v,settings:{...DEF,...(v.settings||{})}};fixNut(S.week);render()}}
+async function boot(){adopt(local(false));
+  try{db=window.claude?await window.claude.use("db"):null}catch(e){db=null}
+  if(db){try{const snap=await db.doc("app/state").get();const d=snap&&(typeof snap.data==="function"?snap.data():(snap.data||snap));if(d&&d.json)adopt(JSON.parse(d.json))}catch(e){}}
+  fillNut()}
+
+/* --- szabályok --- */
+function rules(w){const d=w.days.map(x=>x.d.cat),c=k=>d.filter(x=>x===k).length;
+  const all=w.days.flatMap(x=>[x.b,x.d]),slow=all.filter(m=>m.min>20).length;
+  return[["Hal "+c("hal")+"/2",c("hal")>=2],["Hüvelyes "+c("huvelyes")+"/2",c("huvelyes")>=2],["Vörös hús "+c("voroshus")+" (max. 2)",c("voroshus")<=2],["Feldolgozott hús "+c("feldolgozott")+" (max. 1)",c("feldolgozott")<=1],[slow?slow+" étel 20 perc felett":"Mind 20 percen belül",!slow]]}
+
+/* --- ételillusztrációk kategória szerint (rajz, nem fotó) --- */
+const PL={hal:"salmon",huvelyes:"curry",voroshus:"tortilla",feldolgozott:"tortilla",szarnyas:"chicken",tojas:"egg",tejtermek:"yogurt",gabona:"oats",vega:"salad"};
+function art(cat){const d=h("div",{class:"art","aria-hidden":"true"});d.innerHTML='<svg viewBox="0 0 200 200"><use href="#p-'+(PL[cat]||"salad")+'"/></svg>';return d}
+
+/* --- megjelenítés --- */
+function mealCard(m,di,slot){const k=slot==="b"?"Reggeli":"Vacsora";
+  return h("article",{class:"meal"+(m.fb==="no"?" no":m.fb==="ok"?" okd":"")},
+    art(m.cat),
+    h("div",{},h("div",{class:"head"},h("span",{},k),h("span",{class:"min"},m.min+" perc")),h("h3",{},m.name)),
+    h("p",{class:"why"},m.why),
+    nutRow(m),
+    priceLine(m),
+    h("div",{class:"foot"},
+      h("button",{class:"btn small primary",onclick:()=>openCook(di,slot)},"Elkészítés"),
+      h("button",{class:"btn small",onclick:()=>openMeal(di,slot)},"Hozzávalók"),
+      h("button",{class:"btn small quiet",onclick:()=>swap(di,slot),disabled:busy},"Másikat kérek")),
+    h("div",{class:"fbk"},
+      h("button",{class:"btn small","aria-pressed":m.fb==="ok",onclick:()=>fb(di,slot,"ok")},"Bevált"),
+      h("button",{class:"btn small","aria-pressed":m.fb==="no",onclick:()=>fb(di,slot,"no")},"Nem vált be")))}
+function render(){const w=S.week;
+  $("sub").textContent=w.sample?"Mintahét. Készíts sajátot a beállításaitok alapján.":"A beállításaitok alapján készült.";
+  $("rules").replaceChildren(...rules(w).map(([t,ok])=>h("li",{class:ok?"ok":"bad"},t)));
+  const ti=(new Date().getDay()+6)%7,tm=w.days[ti].d;
+  $("hero").replaceChildren(h("section",{class:"hero"},
+      h("div",{class:"when"},"Ma este, "+DAYS[ti].toLowerCase()+", "+tm.min+" perc alatt"),h("h2",{},tm.name),h("p",{class:"why"},tm.why),
+      h("div",{class:"foot"},h("button",{class:"btn",onclick:()=>openCook(ti,"d")},"Elkészítés"),priceLine(tm)),art(tm.cat)));
+  $("v-week").replaceChildren(...w.days.map((d,i)=>h("section",{class:"day"},h("h2",{},DAYS[i]),h("div",{class:"tray"},mealCard(d.b,i,"b"),mealCard(d.d,i,"d")))));
+  renderShop();fillSettings();$("gen").disabled=busy}
+function status(t){const s=$("status");s.hidden=!t;s.textContent=t||""}
+
+/* --- bevásárlólista --- */
+function shopItems(){const pantry=S.settings.pantry.split(",").map(x=>x.trim().toLowerCase()).filter(Boolean),map=new Map();
+  for(const d of S.week.days)for(const m of[d.b,d.d]){if(m.fb==="no")continue;for(const i of m.ing||[]){const n=String(i.n).trim(),low=n.toLowerCase();
+    if(pantry.some(p=>low===p||low.includes(p)))continue;const key=low+"|"+i.u,cur=map.get(key);
+    if(cur)cur.q+=Number(i.q)||0;else map.set(key,{n,q:Number(i.q)||0,u:i.u,key})}}
+  return[...map.values()].sort((a,b)=>a.n.localeCompare(b.n,"hu"))}
+const qty=i=>(Math.round(i.q*10)/10)+" "+i.u;
+const ft=n=>Math.round(n).toLocaleString("hu-HU")+" Ft";
+const sig=items=>items.map(i=>i.key+"="+i.q).join(";");
+const prices=()=>S.kifli&&S.kifli.map&&Object.keys(S.kifli.map).length?S.kifli.map:null;
+function mealCost(m){const map=prices();if(!map)return null;const tot=new Map(shopItems().map(i=>[i.key,i.q]));let sum=0,miss=0,hit=0;
+  for(const i of m.ing||[]){const key=String(i.n).trim().toLowerCase()+"|"+i.u,t=tot.get(key);if(!t)continue;const k=map[key];
+    if(!k){miss++;continue}hit++;sum+=((Number(i.q)||0)/t)*k.frac*k.price}
+  return hit?{sum,miss}:null}
+function priceLine(m){const c=mealCost(m);if(!c)return h("p",{class:"tag none"},prices()?"Ehhez nincs Kifli-találat":"Az ár még nincs lekérve a Kifliről");
+  const n=Math.max(1,(Number(S.settings.adults)||0)+kidsCount());
+  return h("p",{class:"tag"},(c.miss?"legalább ":"kb. ")+ft(c.sum),h("small",{},ft(c.sum/n)+" fejenként"))}
+function renderShop(){const items=shopItems(),map=prices();
+  $("shop").replaceChildren(...items.map((i,x)=>{const id="sh"+x,k=map&&map[i.key];const cb=h("input",{type:"checkbox",id,onchange:e=>{S.done[i.key]=e.target.checked;persist()}});cb.checked=!!S.done[i.key];
+    return h("li",{},cb,h("label",{for:id},i.n,k?h("span",{class:"prod"},k.name+(k.amt?", "+k.amt:"")):map?h("span",{class:"prod"},"Nincs megfelelő találat a Kiflin"):null),
+      h("span",{class:"q"},k?h("b",{},ft(k.packs*k.price)):null,k?k.packs+" csomag, kell: "+qty(i):qty(i)))}));
+  if(!items.length)$("shop").replaceChildren(h("li",{},"Nincs tétel a listán."));
+  const sum=$("sum");sum.hidden=!map;$("cart").hidden=!map;$("price").disabled=$("price2").disabled=$("cart").disabled=kbusy;$("price2").textContent=map?"Árak frissítése a Kifliről":"Mennyibe kerül? Árak a Kifliről";
+  if(map){const total=items.reduce((a,i)=>a+(map[i.key]?map[i.key].packs*map[i.key].price:0),0),bud=Number(S.settings.budget)||0,miss=items.filter(i=>!map[i.key]).length;
+    sum.className="sum"+(bud&&total>bud?" over":"");$("sumval").textContent=ft(total);
+    const stale=S.kifli.sig!==sig(items);
+    $("sumlabel").textContent="Kosár összesen"+(bud?" (keret: "+ft(bud)+")":"")+(miss?", "+miss+" tétel nélkül":"")+". Árak: "+new Date(S.kifli.at).toLocaleString("hu-HU",{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})+(stale?". A hét azóta változott, kérd le újra.":".");
+    $("price").textContent="Árak frissítése";$("cart").textContent=S.kifli.carted&&!stale?"Már a Kifli-kosárban van":"Kosárba teszem a Kiflin";if(S.kifli.carted&&!stale)$("cart").disabled=true}
+  else $("price").textContent="Árak lekérése a Kifliről"}
+
+/* --- Kifli: árak és kosár a néző saját Kifli-csatlakozóján át --- */
+let mcp,kbusy=false,lastShape="";
+function kstatus(t,link){status(t);const s=$("kstatus");s.hidden=!t;s.replaceChildren(t||"");if(link&&/^https:\/\//.test(link))s.append(" ",h("a",{href:link,target:"_blank",rel:"noopener"},"Kosár megnyitása a Kiflin"))}
+async function kifli(tool,input){if(mcp===undefined){try{mcp=window.claude?await window.claude.use("mcp"):null}catch(e){mcp=null}}
+  if(!mcp)throw{code:"capability_disabled"};return(await mcp.callTool("Kifli",tool,input)).payload}
+function kerr(e,write){switch(e&&e.code){
+  case"needs_reauth":return"A Kifli-kapcsolat lejárt. Csatlakoztasd újra a Kiflit a Claude beállításaiban (Connectors), majd próbáld újra.";
+  case"server_not_connected":case"selection_required":case"server_not_found":return"Ehhez a Kifli csatlakozó kell. Add hozzá a Claude beállításaiban (Connectors), majd próbáld újra.";
+  case"not_in_manifest":case"approval_required":case"consent_required":return"Az oldal nem kapott engedélyt a Kifli elérésére. Kattints újra a gombra, és engedélyezd a kérést.";
+  case"blocked_by_policy":return"Ez a Kifli-művelet ebben a fiókban nem érhető el.";
+  case"capability_disabled":case"not_granted":case"capability_removed":case"held_export":return"A Kifli ebből a nézetből nem érhető el. Nyisd meg az oldalt a Claude-ban bejelentkezve.";
+  case"tool_error":return"A Kifli hibát jelzett: "+String(e.message||"ismeretlen hiba").slice(0,160);
+  case"no-results":return"A Kifli keresése nem adott használható találatot ("+lastShape+"). Másold be ezt az üzenetet Claude-nak.";
+  case"no-match":return"A Kifli adott találatokat, de a termékek párosítása nem sikerült. Próbáld újra.";
+  case"no-sample":return"A termékek kiválasztásához Claude kell, de ebben a nézetben nem érhető el.";
+  default:return write?"A Kifli nem válaszolt időben. Lehet, hogy a tételek egy része már a kosárba került: nézd meg a Kifli-kosarat, mielőtt újra próbálod.":"A Kifli most nem válaszol. Próbáld újra egy perc múlva."}}
+async function search(chunk){const input={context:"Pricing the ingredients of a weekly family meal plan.",queries:chunk.map(i=>({keyword:i.n.replace(/\s*\(.*?\)/g,"")}))};
+  let p;try{p=await kifli("batch_search_products",input)}catch(e){if(!e||!e.retryable)throw e;await new Promise(r=>setTimeout(r,Math.min(e.retryAfterMs||1500,8000)));p=await kifli("batch_search_products",input)}
+  if(typeof p==="string"){lastShape="szöveg: "+p.slice(0,90);try{p=JSON.parse(p)}catch(e){p=null}}else lastShape=p?"mezők: "+Object.keys(p).slice(0,8).join(", "):"üres válasz";
+  for(let k=0;k<3&&p&&!Array.isArray(p.results);k++)p=p.result||p.data||p.payload||p.structuredContent||null;
+  const res=(p&&p.results)||[];return chunk.map((i,x)=>({key:i.key,n:i.n,q:i.q,u:i.u,c:((res[x]&&res[x].products)||[]).filter(c=>c.inStock!==false&&c.productId&&c.price>0).map(c=>({id:c.productId,name:String(c.productName||""),amt:String(c.textualAmount||""),price:Number(c.price)}))}))}
+async function priceCheck(){if(kbusy)return;kbusy=true;renderShop();const items=shopItems(),found=[];
+  try{for(let x=0;x<items.length;x+=4){kstatus("Termékek keresése a Kiflin: "+Math.min(x+4,items.length)+" / "+items.length);found.push(...await search(items.slice(x,x+4)))}
+    if(!found.some(f=>f.c.length))throw{code:"no-results"};
+    const map={};for(let x=0;x<found.length;x+=14){kstatus("A legjobb termékek kiválasztása…");const part=found.slice(x,x+14).filter(f=>f.c.length).map((f,i)=>({i,...f}));if(!part.length)continue;
+      let r;try{r=await ask(`Egy család heti bevásárlásához válassz terméket egy magyar online szupermarket találataiból.
+Minden hozzávalóhoz ("n" a neve, "q" a szükséges mennyiség, "u" a mértékegység) a "c" jelöltek közül válaszd azt, amelyik valóban ez az alapanyag (ne ízesített, ne kész étel, ne más termék), és jó ár-érték arányú. Ha egyik jelölt sem megfelelő, a productId legyen null.
+"packs": hány csomagot kell venni, hogy a szükséges mennyiség meglegyen (egész szám, legalább 1). "frac": a szükséges mennyiség hány csomagnak felel meg (tizedes tört, például 0.4 vagy 1.6). A csomag méretét az "amt" mezőből olvasd ki; darabos zöldségnél és gyümölcsnél becsülj átlagos tömeggel.
+Adatok: ${JSON.stringify(part)}
+Minden hozzávalóra adj választ, az "i" sorszámával hivatkozva. Válasz kizárólag JSON tömb: [{"i":0,"productId":123,"packs":1,"frac":0.5}]`)}catch(e){throw e&&e.message==="no-sample"?{code:"no-sample"}:e}
+      if(r&&!Array.isArray(r))r=Object.values(r).find(Array.isArray)||[];
+      for(const a of r||[]){const f=part.find(z=>z.i===Number(a.i))||part.find(z=>z.key===a.key),c=f&&f.c.find(z=>Number(z.id)===Number(a.productId));if(!c)continue;
+        const packs=Math.min(20,Math.max(1,Math.round(Number(a.packs)||1))),frac=Math.min(packs,Math.max(0.02,Number(a.frac)||packs));map[f.key]={id:c.id,name:c.name,amt:c.amt,price:c.price,packs,frac}}}
+    if(!Object.keys(map).length)throw{code:"no-match"};
+    S.kifli={at:Date.now(),sig:sig(items),map,carted:false};await persist();kstatus("")}
+  catch(e){kstatus(kerr(e,false))}
+  kbusy=false;render()}
+async function fillCart(){const map=prices();if(kbusy||!map)return;const items=shopItems().filter(i=>map[i.key]).map(i=>({productId:map[i.key].id,quantity:map[i.key].packs}));if(!items.length)return;
+  kbusy=true;renderShop();kstatus(items.length+" termék kerül a Kifli-kosaradba…");
+  try{await kifli("add_items_to_cart",{context:"Adding the weekly meal plan ingredients to the cart.",items});S.kifli.carted=true;await persist();
+    let link="";try{const p=await kifli("get_checkout_link",{context:"Linking to the cart for review and checkout."});const m=JSON.stringify(p||"").match(/https:\/\/[^\s"'\\]+/);link=m?m[0]:""}catch(e){}
+    kstatus(items.length+" termék a Kifli-kosaradban van. Időpontot választani és fizetni a Kifli felületén tudsz.",link)}
+  catch(e){kstatus(kerr(e,true))}
+  kbusy=false;render()}
+$("price").addEventListener("click",priceCheck);$("price2").addEventListener("click",priceCheck);$("cart").addEventListener("click",fillCart);
+$("copy").addEventListener("click",async e=>{const t=shopItems().map(i=>i.n+" – "+qty(i)).join("\n");
+  try{await navigator.clipboard.writeText(t);e.target.textContent="Kimásolva"}catch(x){e.target.textContent="A másolás nem sikerült"}
+  setTimeout(()=>e.target.textContent="Lista másolása",1800)});
+
+/* --- recept --- */
+async function openMeal(di,slot){const m=S.week.days[di][slot],box=$("sheet");
+  const draw=()=>box.replaceChildren(
+    art(m.cat),h("h2",{id:"d-name"},m.name),h("p",{class:"muted",style:"margin:0"},m.min+" perc, "+S.settings.adults+" felnőtt és "+kidsCount()+" gyerek részére"),
+    priceLine(m),m.nut?h("h3",{},"Tápérték egy felnőtt adagra (becsült)"):null,nutRow(m),h("h3",{},"Hozzávalók"),h("ul",{},(m.ing||[]).map(i=>h("li",{},i.n+" – "+qty({q:Number(i.q)||0,u:i.u})))),
+    h("h3",{},"Elkészítés"),m.steps&&m.steps.length?h("ol",{},m.steps.map(s=>h("li",{},s))):h("p",{class:"muted"},"A lépések betöltése folyamatban…"),
+    m.kid?h("p",{class:"kid"},"Gyerekeknek: "+m.kid):null,
+    h("div",{class:"row",style:"margin-top:18px"},h("button",{class:"btn",onclick:()=>$("dlg").close()},"Bezárás")));
+  draw();$("dlg").showModal();
+  if(!m.nut){ask(`Becsüld meg ennek az ételnek a tápértékét egy felnőtt adagra. Étel: "${m.name}". Hozzávalók az egész családnak (${S.settings.adults} felnőtt, gyerekek életkora: ${S.settings.kids}): ${JSON.stringify(m.ing)}. Válasz kizárólag JSON: {"kcal":450,"p":25,"c":50,"f":15,"r":8} (fehérje p, szénhidrát c, zsír f, rost r grammban).`,"quick").then(r=>{const n=cleanNut(r);if(n){m.nut=n;persist();draw();render()}}).catch(()=>{})}
+  if(!m.steps||!m.steps.length){try{const r=await ask(`Írd meg ennek az ételnek az elkészítési lépéseit magyarul: "${m.name}". Hozzávalók: ${JSON.stringify(m.ing)}. Legfeljebb ${m.min} perc aktív idő, egy edény, hétköznapi technikák, 3-5 rövid lépés. Válasz kizárólag JSON: {"steps":["..."]}`,"quick");
+      if(r&&Array.isArray(r.steps)){m.steps=r.steps.map(String);persist();draw()}}catch(e){m.steps=["A lépéseket most nem sikerült betölteni. Zárd be, és nyisd meg újra a receptet."];draw();m.steps=null}}}
+$("dlg").addEventListener("click",e=>{if(e.target===$("dlg"))$("dlg").close()});
+const kidsCount=()=>S.settings.kids.split(",").map(x=>x.trim()).filter(Boolean).length;
+
+/* --- elkészítés: lépésenként, részletes magyarázattal --- */
+async function openCook(di,slot){const m=S.week.days[di][slot],box=$("sheet");let idx=0,note="";
+  const list=()=>m.guide&&m.guide.length?m.guide:(m.steps||[]).map(t=>({t}));
+  const draw=()=>{const st=list(),n=st.length;idx=Math.min(idx,Math.max(0,n-1));const s=st[idx];
+    box.replaceChildren(h("div",{class:"cook"},
+      h("h2",{id:"d-name"},m.name),
+      n?h("div",{class:"n"},(idx+1)+". lépés a(z) "+n+" közül"):null,
+      s?h("p",{class:"big"},s.t):h("p",{class:"muted"},"Az elkészítés leírása készül…"),
+      s&&s.how?h("p",{class:"how"},s.how):null,
+      s&&s.min?h("p",{class:"meta"},"Idő: kb. "+s.min+" perc"):null,
+      s&&s.done?h("p",{class:"meta"},"Akkor jó, ha: "+s.done):null,
+      s&&s.kid?h("p",{class:"kid"},"Gyerekeknek: "+s.kid):null,
+      note?h("p",{class:"meta"},note):null,
+      h("div",{class:"nav"},
+        h("button",{class:"btn",disabled:idx===0,onclick:()=>{idx--;draw()}},"Előző"),
+        idx<n-1?h("button",{class:"btn primary",onclick:()=>{idx++;draw()}},"Következő"):h("button",{class:"btn primary",onclick:()=>$("dlg").close()},"Kész"))))};
+  draw();$("dlg").showModal();
+  if(!m.guide||!m.guide.length){note="A részletes magyarázat most töltődik be…";draw();
+    try{const r=await ask(`Magyarázd el lépésről lépésre, hogyan kell elkészíteni ezt az ételt, valakinek, aki ritkán főz. Magyarul.
+Étel: "${m.name}". Hozzávalók (az egész családnak): ${JSON.stringify(m.ing)}.${m.steps&&m.steps.length?" A recept vázlata: "+JSON.stringify(m.steps):""}
+Összesen legfeljebb ${m.min} perc. Kisgyerekek is eszik (életkor: ${S.settings.kids}).
+Minden lépésnél: "t" a teendő egy rövid mondatban, pontos mennyiségekkel; "how" 2-3 mondat arról, pontosan hogyan csináld (hőfok, lángerősség, vágási méret, mire figyelj); "min" a lépés ideje percben; "done" miről látod, hogy elkészült; "kid" csak ha a gyerekek miatt van külön teendő, különben üres.
+4-7 lépés, az előkészítéstől a tálalásig. Válasz kizárólag JSON: {"steps":[{"t":"...","how":"...","min":3,"done":"...","kid":""}]}`);
+      const arr=r&&(Array.isArray(r)?r:r.steps);if(!Array.isArray(arr)||!arr.length)throw 0;
+      m.guide=arr.map(x=>({t:String(x.t||""),how:String(x.how||""),min:Math.round(Number(x.min)||0),done:String(x.done||""),kid:String(x.kid||"")})).filter(x=>x.t);
+      if(!m.steps||!m.steps.length)m.steps=m.guide.map(x=>x.t);note="";idx=0;persist();draw()}
+    catch(e){note=list().length?"A részletes magyarázatot most nem sikerült betölteni, a rövid lépések láthatók.":"Az elkészítés leírását most nem sikerült betölteni. Zárd be, és próbáld újra.";draw()}}}
+
+/* --- generálás --- */
+let sampler;
+async function ask(prompt,tier){if(sampler===undefined){try{sampler=window.claude?await window.claude.use("sample"):null}catch(e){sampler=null}}
+  if(!sampler)throw new Error("no-sample");return sampler.json(prompt,{modelTier:tier||"default",cache:false})}
+const MEAL_FMT='{"name":"...","min":15,"cat":"hal|huvelyes|voroshus|szarnyas|tojas|tejtermek|gabona|vega|feldolgozott","why":"egy mondat, miért egészséges","kid":"egy mondat, mire figyelj a kisgyerekeknél","ing":[{"n":"alapanyag","q":200,"u":"g|ml|db|ek|tk|csomó|szelet|gerezd|fej"}],"nut":{"kcal":450,"p":25,"c":50,"f":15,"r":8}}';
+function brief(){const s=S.settings;return `Család: ${s.adults} felnőtt és gyerekek (életkor: ${s.kids}). Mindenki ugyanazt eszi.
+Nem esszük: ${[s.ban,...S.banned].filter(Boolean).join(", ")||"nincs megkötés"}.
+Bevált korábban: ${S.liked.slice(-12).join(", ")||"még nincs adat"}.
+Konyhai eszközök: ${s.tools}. Otthon mindig van: ${s.pantry}.
+Heti bevásárlási keret: ${s.budget} Ft, magyar online szupermarketben (Kifli) kapható alapanyagokkal.
+Szabályok:
+- Minden étel legfeljebb 20 perc aktív idő, előkészítéssel együtt; legfeljebb 8 hozzávaló az alapkészleten felül; egy serpenyő, lábas vagy tepsi.
+- Vacsora: zöldség, fehérje és teljes értékű köret. Reggeli: fehérje és rost, hozzáadott cukor nélkül vagy minimálisan.
+- Gyerekbarát: csípős és erős fűszer külön; kevés só; a legkisebbnek fulladásveszélyes falat (egész mogyoró, egész szőlő) nélkül.
+- "nut": becsült tápérték egy felnőtt adagra: kcal, fehérje (p), szénhidrát (c), zsír (f) és rost (r) grammban.
+- A mennyiségek az egész családnak szólnak. Azonos alapanyagot ugyanazzal a névvel és mértékegységgel írj, hogy összevonható legyen.`}
+function clean(m){if(!m||!m.name||!Array.isArray(m.ing))throw new Error("bad");
+  return{id:Math.random().toString(36).slice(2,9),name:String(m.name),min:Math.max(1,Math.round(Number(m.min)||20)),cat:String(m.cat||"vega"),why:String(m.why||""),kid:String(m.kid||""),ing:m.ing.map(i=>({n:String(i.n),q:Number(i.q)||1,u:String(i.u||"db")})),nut:cleanNut(m.nut),steps:null,fb:null}}
+async function generate(){if(busy)return;busy=true;render();status("Készül az új hét. Ez nagyjából egy percig tart.");
+  try{const r=await ask(`Állíts össze egy heti étrendet: 7 reggeli és 7 vacsora, hétfőtől vasárnapig, magyarul.
+${brief()}
+- A 7 vacsorából legalább 2 "hal" és legalább 2 "huvelyes" kategóriájú, legfeljebb 2 "voroshus", legfeljebb 1 "feldolgozott". Ugyanaz a fő fehérje ne ismétlődjön két egymást követő vacsoránál. Ne legyen két azonos étel.
+Válasz kizárólag JSON: {"days":[{"b":${MEAL_FMT},"d":${MEAL_FMT}}]} pontosan 7 nappal.`);
+    if(!r||!Array.isArray(r.days)||r.days.length!==7)throw new Error("bad");
+    S.week={sample:false,days:r.days.map(d=>({b:clean(d.b),d:clean(d.d)}))};S.done={};S.kifli=null;await persist();status("");}
+  catch(e){status(e.message==="no-sample"?"A generálás ebben a nézetben nem érhető el. Nyisd meg az oldalt a Claude-ban bejelentkezve.":"Nem sikerült új hetet készíteni. Próbáld újra egy perc múlva.")}
+  busy=false;render();fillNut()}
+async function swap(di,slot){if(busy)return;busy=true;render();const old=S.week.days[di][slot];status("Keresek helyette másikat: "+old.name);
+  try{const others=S.week.days.flatMap(d=>[d.b.name,d.d.name]);
+    const r=await ask(`Javasolj egy másik ${slot==="b"?"reggelit":"vacsorát"} ${DAYS[di]} napra a "${old.name}" helyett, magyarul.
+${brief()}
+- A hét többi étele (ezek ne ismétlődjenek): ${others.join("; ")}.
+- A hét vacsorái jelenleg kategória szerint: ${S.week.days.map(d=>d.d.cat).join(", ")}. A csere után is maradjon legalább 2 hal és 2 hüvelyes vacsora, legfeljebb 2 vörös hús.
+Válasz kizárólag JSON: ${MEAL_FMT}`);
+    S.week.days[di][slot]=clean(r);S.week.sample=false;await persist();status("")}
+  catch(e){status(e.message==="no-sample"?"A csere ebben a nézetben nem érhető el. Nyisd meg az oldalt a Claude-ban bejelentkezve.":"A csere nem sikerült. Próbáld újra egy perc múlva.")}
+  busy=false;render();fillNut()}
+function fb(di,slot,v){const m=S.week.days[di][slot];m.fb=m.fb===v?null:v;
+  S.banned=S.banned.filter(n=>n!==m.name);S.liked=S.liked.filter(n=>n!==m.name);
+  if(m.fb==="no")S.banned.push(m.name);if(m.fb==="ok")S.liked.push(m.name);persist();render()}
+$("gen").addEventListener("click",generate);
+
+/* --- beállítások és fülek --- */
+const F={adults:"s-adults",kids:"s-kids",ban:"s-ban",tools:"s-tools",pantry:"s-pantry",budget:"s-budget"};
+function fillSettings(){for(const k in F){const el=$(F[k]);if(document.activeElement!==el)el.value=S.settings[k]}
+  $("liked").textContent=(S.liked.length?"Bevált ételek: "+S.liked.join(", ")+". ":"")+(S.banned.length?"Nem jön vissza: "+S.banned.join(", ")+".":"")}
+$("save").addEventListener("click",async()=>{for(const k in F){const v=$(F[k]).value;S.settings[k]=(k==="adults"||k==="budget")?(Number(v)||DEF[k]):v}
+  await persist();render();$("saved").textContent="Elmentve. A következő új hét már ezek szerint készül.";setTimeout(()=>$("saved").textContent="",3000)});
+document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>{
+  document.querySelectorAll(".tabs button").forEach(x=>x.setAttribute("aria-selected",x===b));
+  for(const v of["week","list","set"])$("v-"+v).hidden=v!==b.dataset.v;
+  document.querySelector(".top").hidden=$("rules").hidden=$("wbar").hidden=$("hero").hidden=b.dataset.v!=="week";window.scrollTo(0,0)}));
+render();boot();
+</script>
+</body>
+</html>

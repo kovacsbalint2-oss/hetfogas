@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hétfogás heti menü</title>
+<meta name="claude:search" content="A Hétfogás bemutatkozó oldala: családi heti menütervező, amely hét reggelit és hét vacsorát állít össze, mindegyiket legfeljebb 20 percre, és a hozzávalókat a Kifli-kosárba teszi. Az oldalon lapozható mintahét, a funkciók mozaikja, a működés három lépése és a korlátok láthatók. Élénk sáfránysárga és kobaltkék landing page nagy, rajzolt tányérokkal.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Onest:wght@400;500;600&display=swap">
+<style>
+/* Terv: kék-fehér porcelán a napsárga konyhaasztalon. Óriás, tömör betű, nagy rajzolt tányérok, a színek tömbökben. Egy téma, világos. */
+:root{color-scheme:light;--sun:#ffc93c;--sun2:#fff1c4;--cobalt:#1f43b0;--sky:#dfe7ff;--tomato:#e8442a;--ink:#101737;--paper:#fbfcf8;--muted:#4f587a;
+--display:"Bricolage Grotesque","Arial Black",system-ui,sans-serif;--body:"Onest",system-ui,-apple-system,"Segoe UI",sans-serif}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 17px/1.55 var(--body);overflow-x:hidden}
+h1,h2,h3{font-family:var(--display);font-weight:800;margin:0;line-height:.98;letter-spacing:-.03em;text-wrap:balance}
+p{margin:0}a{color:inherit}
+:focus-visible{outline:3px solid var(--tomato);outline-offset:3px}
+.w{max-width:1180px;margin:0 auto;padding:0 22px}
+.pill{display:inline-block;text-decoration:none;font-weight:600;border-radius:999px;padding:16px 28px;background:var(--cobalt);color:#fff;border:0;font-size:17px;cursor:pointer;font-family:var(--body)}
+.pill.ink{background:var(--ink)}.pill.sun{background:var(--sun);color:var(--ink)}
+.plate{display:block;filter:drop-shadow(0 22px 26px rgba(16,23,55,.28))}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes slide{to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <g id="rim"><circle cx="100" cy="100" r="96" fill="#fdfdfb"/><circle cx="100" cy="100" r="88" fill="none" stroke="#1f43b0" stroke-width="7" stroke-dasharray="2 9" stroke-linecap="round"/><circle cx="100" cy="100" r="79" fill="none" stroke="#1f43b0" stroke-width="1.5"/><circle cx="100" cy="100" r="66" fill="#f4f5ef"/></g>
+    <g id="leaf"><path d="M0 0c8-10 22-10 28 0c-6 10-20 10-28 0z" fill="#2f9e5b"/><path d="M3 0h22" stroke="#1f7a43" stroke-width="1.2"/></g>
+    <g id="floret"><rect x="-2.5" y="4" width="5" height="11" rx="2" fill="#7cc487"/><circle cx="-6" cy="2" r="7" fill="#2f9e5b"/><circle cx="6" cy="2" r="7" fill="#2f9e5b"/><circle cy="-5" r="8" fill="#39b06a"/></g>
+    <symbol id="p-salmon" viewBox="0 0 200 200"><use href="#rim"/>
+      <path d="M58 92c2-20 26-30 52-24s40 22 34 38-30 22-54 16-34-14-32-30z" fill="#f4845f"/><path d="M72 84c16 2 42 10 60 24M68 96c16 2 40 10 58 22M72 108c12 2 30 8 44 16" stroke="#fbc0ab" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <use href="#floret" transform="translate(132 70) scale(1.25)"/><use href="#floret" transform="translate(150 92) scale(1.05) rotate(20)"/><use href="#floret" transform="translate(120 52) rotate(-15)"/>
+      <rect x="62" y="124" width="17" height="17" rx="5" fill="#f29b38" transform="rotate(12 70 132)"/><rect x="84" y="134" width="17" height="17" rx="5" fill="#f7ae52" transform="rotate(-18 92 142)"/><rect x="108" y="132" width="16" height="16" rx="5" fill="#f29b38" transform="rotate(30 116 140)"/><rect x="72" y="146" width="15" height="15" rx="5" fill="#f7ae52" transform="rotate(40 80 154)"/>
+      <path d="M48 70a18 18 0 0 1 30-12l-14 16z" fill="#ffe27a" stroke="#f2c21d" stroke-width="3"/></symbol>
+    <symbol id="p-pasta" viewBox="0 0 200 200"><use href="#rim"/><circle cx="100" cy="100" r="52" fill="#d9412a"/><circle cx="100" cy="100" r="52" fill="none" stroke="#b9321f" stroke-width="3"/>
+      <g fill="#f6dfa6" stroke="#dcbd73" stroke-width="1.5"><rect x="66" y="74" width="34" height="12" rx="6" transform="rotate(-25 83 80)"/><rect x="98" y="66" width="34" height="12" rx="6" transform="rotate(18 115 72)"/><rect x="112" y="92" width="34" height="12" rx="6" transform="rotate(70 129 98)"/><rect x="62" y="100" width="34" height="12" rx="6" transform="rotate(40 79 106)"/><rect x="86" y="112" width="34" height="12" rx="6" transform="rotate(-10 103 118)"/><rect x="74" y="130" width="34" height="12" rx="6" transform="rotate(15 91 136)"/><rect x="88" y="88" width="34" height="12" rx="6" transform="rotate(-50 105 94)"/></g>
+      <use href="#leaf" transform="translate(92 96) rotate(-30)"/><use href="#leaf" transform="translate(110 122) rotate(40) scale(.8)"/>
+      <g fill="#fff6dc"><circle cx="78" cy="92" r="2.5"/><circle cx="122" cy="84" r="2.5"/><circle cx="130" cy="120" r="2.5"/><circle cx="96" cy="140" r="2.5"/><circle cx="70" cy="122" r="2.5"/><circle cx="108" cy="104" r="2.5"/></g></symbol>
+    <symbol id="p-egg" viewBox="0 0 200 200"><use href="#rim"/>
+      <path d="M54 96c-4-22 14-40 36-36s30 20 26 38-18 30-36 28-22-12-26-30z" fill="#fff" stroke="#e7e3d2" stroke-width="2"/><circle cx="84" cy="94" r="14" fill="#f6b21b"/><circle cx="80" cy="90" r="4" fill="#ffd96b"/>
+      <path d="M100 126c-2-16 12-28 28-24s22 16 18 28-14 20-26 18-18-8-20-22z" fill="#fff" stroke="#e7e3d2" stroke-width="2"/><circle cx="124" cy="126" r="11" fill="#f6b21b"/>
+      <circle cx="136" cy="72" r="13" fill="#e8442a"/><circle cx="136" cy="72" r="7" fill="#f47a5f"/><circle cx="118" cy="56" r="10" fill="#e8442a"/><circle cx="118" cy="56" r="5" fill="#f47a5f"/>
+      <path d="M48 128l34 6-10 28-30-14z" fill="#c98a45" stroke="#9d6529" stroke-width="3" stroke-linejoin="round"/><use href="#leaf" transform="translate(140 96) rotate(60) scale(.8)"/></symbol>
+    <symbol id="p-curry" viewBox="0 0 200 200"><use href="#rim"/><path d="M100 46a54 54 0 0 1 0 108z" fill="#ecd9a8"/><path d="M100 46a54 54 0 0 0 0 108z" fill="#f08c1f"/><path d="M100 46a54 54 0 0 0 0 108" fill="none" stroke="#d07412" stroke-width="3"/>
+      <g fill="#f8d684" stroke="#d9a93c" stroke-width="1.5"><circle cx="72" cy="78" r="7"/><circle cx="88" cy="96" r="7"/><circle cx="66" cy="104" r="7"/><circle cx="84" cy="124" r="7"/><circle cx="90" cy="66" r="7"/><circle cx="68" cy="130" r="6"/></g>
+      <use href="#leaf" transform="translate(58 90) rotate(-70)"/><use href="#leaf" transform="translate(76 112) rotate(20) scale(.9)"/><use href="#leaf" transform="translate(70 62) rotate(10) scale(.7)"/>
+      <g fill="#cdb57a"><circle cx="112" cy="70" r="2"/><circle cx="124" cy="82" r="2"/><circle cx="114" cy="96" r="2"/><circle cx="132" cy="100" r="2"/><circle cx="120" cy="116" r="2"/><circle cx="110" cy="132" r="2"/><circle cx="136" cy="120" r="2"/><circle cx="126" cy="136" r="2"/><circle cx="140" cy="88" r="2"/><circle cx="108" cy="112" r="2"/></g></symbol>
+    <symbol id="p-oats" viewBox="0 0 200 200"><use href="#rim"/><circle cx="100" cy="100" r="54" fill="#efdcb4"/><circle cx="100" cy="100" r="54" fill="none" stroke="#d9bf86" stroke-width="3"/>
+      <g fill="#fbe88f" stroke="#e3c64e" stroke-width="2"><circle cx="78" cy="80" r="12"/><circle cx="104" cy="70" r="12"/><circle cx="126" cy="88" r="12"/><circle cx="88" cy="106" r="12"/><circle cx="114" cy="112" r="12"/></g>
+      <g fill="#c9a94e"><circle cx="78" cy="80" r="2"/><circle cx="104" cy="70" r="2"/><circle cx="126" cy="88" r="2"/><circle cx="88" cy="106" r="2"/><circle cx="114" cy="112" r="2"/></g>
+      <g fill="#8a5a2b"><rect x="66" y="124" width="9" height="6" rx="2" transform="rotate(20 70 127)"/><rect x="92" y="134" width="9" height="6" rx="2" transform="rotate(-30 96 137)"/><rect x="118" y="132" width="9" height="6" rx="2" transform="rotate(50 122 135)"/><rect x="136" y="112" width="8" height="6" rx="2"/><rect x="62" y="100" width="8" height="6" rx="2" transform="rotate(70 66 103)"/><rect x="104" y="92" width="7" height="5" rx="2"/></g>
+      <g fill="#b5651d" opacity=".55"><circle cx="134" cy="72" r="1.6"/><circle cx="140" cy="100" r="1.6"/><circle cx="74" cy="60" r="1.6"/><circle cx="82" cy="134" r="1.6"/><circle cx="108" cy="142" r="1.6"/></g></symbol>
+    <symbol id="p-tortilla" viewBox="0 0 200 200"><use href="#rim"/>
+      <g stroke="#b9822f" stroke-width="3" stroke-linejoin="round"><path d="M50 104a44 44 0 0 1 88 0z" fill="#efc777" transform="rotate(-18 94 104)"/><path d="M70 140a40 40 0 0 1 80 0z" fill="#f3d089" transform="rotate(14 110 140)"/></g>
+      <g stroke="#9d6a22" stroke-width="3" stroke-linecap="round"><path d="M70 82l10 14M86 74l10 16M102 72l8 14" /><path d="M92 124l10 12M110 120l10 12M128 124l8 10"/></g>
+      <g fill="#ffd23f"><circle cx="146" cy="78" r="4.5"/><circle cx="154" cy="92" r="4.5"/><circle cx="140" cy="94" r="4.5"/><circle cx="150" cy="106" r="4.5"/></g>
+      <g fill="#8b2d24"><ellipse cx="56" cy="134" rx="6" ry="4.5"/><ellipse cx="62" cy="148" rx="6" ry="4.5" transform="rotate(30 62 148)"/><ellipse cx="48" cy="148" rx="6" ry="4.5" transform="rotate(-20 48 148)"/></g>
+      <use href="#leaf" transform="translate(132 60) rotate(-40) scale(.8)"/></symbol>
+  </defs>
+</svg>
+
+<style>
+.bar{display:flex;justify-content:space-between;align-items:center;padding:20px 22px}
+.mark{font:800 30px/1 var(--display);letter-spacing:-.04em;text-decoration:none;display:flex;align-items:center;gap:9px}
+.mark svg{width:34px;height:34px}
+.bar .pill{padding:11px 20px;font-size:15px}
+</style>
+<header class="w bar">
+  <a class="mark" href="#teteje" id="teteje"><svg aria-hidden="true"><use href="#p-egg"/></svg>Hétfogás</a>
+  <a class="pill ink" href="#meghivo">Meghívót kérek</a>
+</header>
+
+<style>
+.hero{margin:0 12px;background:var(--sun);border-radius:44px;position:relative;overflow:hidden}
+.hero .in{display:grid;grid-template-columns:1.1fr .9fr;gap:20px;align-items:center;min-height:640px;padding:64px 22px 64px}
+.hero h1{font-size:clamp(54px,8.6vw,128px)}
+.hero h1 em{font-style:normal;color:var(--cobalt)}
+.hero .lead{font-size:21px;line-height:1.45;max-width:27em;margin:28px 0 32px;font-weight:500}
+.hero .under{font-size:14.5px;margin-top:16px;max-width:30em;opacity:.8}
+.stage{position:relative;height:560px}
+.stage .big{position:absolute;width:520px;height:520px;right:-190px;top:-40px;animation:spin 90s linear infinite}
+.stage .mid{position:absolute;width:300px;height:300px;left:-70px;bottom:-110px;animation:spin 120s linear infinite reverse}
+.phone{position:absolute;left:50%;top:50%;width:300px;margin:-270px 0 0 -170px;background:var(--paper);border:10px solid var(--ink);border-radius:46px;padding:16px 12px 16px;transform:rotate(-4deg);box-shadow:0 40px 60px -24px rgba(16,23,55,.55)}
+.ph-hero{background:var(--cobalt);color:#fff;border-radius:24px;padding:16px 14px;position:relative;overflow:hidden;min-height:158px}
+.ph-hero small{font-weight:600;opacity:.85;font-size:11.5px}
+.ph-hero b{display:block;font:700 23px/1.05 var(--display);letter-spacing:-.02em;max-width:68%;margin:6px 0 12px}
+.ph-hero span{display:inline-block;background:#fff;color:var(--cobalt);font-weight:600;font-size:12px;padding:7px 14px;border-radius:999px}
+.ph-hero svg{position:absolute;right:-30px;bottom:-30px;width:132px;height:132px}
+.ph-day{font:700 20px/1 var(--display);letter-spacing:-.02em;margin:16px 0 8px 4px}
+.ph-tray{border:2px solid var(--cobalt);border-radius:20px;padding:12px}
+.ph-row{display:grid;grid-template-columns:58px 1fr;gap:10px;align-items:center}
+.ph-row svg{width:58px;height:58px}
+.ph-row small{color:var(--muted);font-weight:600;font-size:11px;display:flex;justify-content:space-between}
+.ph-row b{font:700 16px/1.1 var(--display);letter-spacing:-.01em;display:block;margin-top:2px}
+.ph-nut{display:flex;justify-content:space-between;border-top:1.5px dashed #cfd5e6;border-bottom:1.5px dashed #cfd5e6;margin:10px 0;padding:6px 1px;font-size:11.5px;font-weight:600}
+.ph-nut em{display:block;font-style:normal;font-weight:400;color:var(--muted);font-size:9.5px}
+.tag{display:inline-block;background:var(--tomato);color:#fff;font-weight:600;font-variant-numeric:tabular-nums;padding:7px 16px 7px 26px;clip-path:polygon(13px 0,100% 0,100% 100%,13px 100%,0 50%);position:relative}
+.tag::before{content:"";position:absolute;left:12px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:#fff}
+.ph-tray .tag{font-size:12.5px;transform:rotate(-1.5deg)}
+.stick{position:absolute;display:grid;place-items:center;text-align:center;border-radius:50%;font:800 22px/1 var(--display);letter-spacing:-.02em}
+.stick.a{width:118px;height:118px;background:var(--cobalt);color:#fff;right:-6px;bottom:44px;transform:rotate(12deg)}
+.stick.a small{display:block;font:600 12px/1.2 var(--body);letter-spacing:0;margin-top:3px}
+.stage>.tag{position:absolute;left:-10px;top:70px;font-size:19px;padding:11px 22px 11px 34px;transform:rotate(-8deg);box-shadow:0 10px 18px rgba(16,23,55,.25)}
+@media (max-width:900px){.hero{border-radius:32px;margin:0 8px}.hero .in{grid-template-columns:1fr;padding:44px 16px 0;min-height:0}.hero .lead{font-size:18.5px}.stage{height:520px;margin-top:20px}.stage .big{width:420px;height:420px;right:-200px;top:10px}.phone{margin-left:-150px}.stick.a{right:0}.stage>.tag{left:0;top:26px}}
+</style>
+<section class="hero">
+  <div class="w in">
+    <div>
+      <h1>Kész a heti menü. A kosár is.</h1>
+      <p class="lead">A Hétfogás egy hétre előre megtervezi a család reggelijét és vacsoráját. Minden étel húsz percen belül elkészül, a gyerekek is megeszik, a hozzávalók pedig egy gombnyomásra a Kifli-kosaradban vannak.</p>
+      <a class="pill" href="#meghivo">Meghívót kérek a zárt tesztbe</a>
+      <p class="under">Most Kifli-fiókkal működik. Időpontot választani és fizetni továbbra is a Kiflin fogsz.</p>
+    </div>
+    <div class="stage">
+      <svg class="plate big" aria-hidden="true"><use href="#p-salmon"/></svg>
+      <svg class="plate mid" aria-hidden="true"><use href="#p-curry"/></svg>
+      <div class="phone" role="img" aria-label="A Hétfogás heti nézete telefonon, példaadatokkal">
+        <div class="ph-hero"><small>Ma este, hétfő, 20 perc alatt</small><b>Lazac tepsiben brokkolival</b><span>Elkészítés</span><svg aria-hidden="true"><use href="#p-salmon"/></svg></div>
+        <div class="ph-day">Kedd</div>
+        <div class="ph-tray">
+          <div class="ph-row"><svg aria-hidden="true"><use href="#p-pasta"/></svg><div><small><span>Vacsora</span><span>20 perc</span></small><b>Vöröslencsés paradicsomos tészta</b></div></div>
+          <div class="ph-nut"><span><em>kalória</em>560 kcal</span><span><em>fehérje</em>27 g</span><span><em>rost</em>14 g</span></div>
+          <span class="tag">kb. 2 400 Ft</span>
+        </div>
+      </div>
+      <div class="stick a"><span>20 perc<small>és kész</small></span></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.run{background:var(--cobalt);color:#fff;margin:14px 12px 0;border-radius:999px;overflow:hidden;padding:15px 0}
+.run div{display:flex;gap:0;width:max-content;animation:slide 46s linear infinite;font:700 21px/1 var(--display);letter-spacing:-.01em;white-space:nowrap}
+.run span{padding:0 22px;display:flex;align-items:center;gap:22px}
+.run span::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--sun)}
+</style>
+<div class="run" aria-hidden="true"><div>
+  <span>Lazac tepsiben</span><span>Vöröslencsés tészta</span><span>Csirkés kuszkusz</span><span>Csicseriborsós curry</span><span>Tonhalas tészta zöldborsóval</span><span>Marhás-babos tortilla</span><span>Zöldséges frittata</span><span>Zabkása banánnal</span><span>Banános-zabos palacsinta</span>
+  <span>Lazac tepsiben</span><span>Vöröslencsés tészta</span><span>Csirkés kuszkusz</span><span>Csicseriborsós curry</span><span>Tonhalas tészta zöldborsóval</span><span>Marhás-babos tortilla</span><span>Zöldséges frittata</span><span>Zabkása banánnal</span><span>Banános-zabos palacsinta</span>
+</div></div>
+
+<style>
+.week{padding:96px 0 40px}
+.week .head{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap}
+.week h2,.bento h2,.how h2{font-size:clamp(38px,5.6vw,76px)}
+.week .head p{max-width:24em;font-size:18px;color:var(--muted)}
+.rail{display:flex;gap:18px;overflow-x:auto;scroll-snap-type:x mandatory;padding:54px 22px 30px;margin-top:10px;scrollbar-width:none}
+.rail::-webkit-scrollbar{display:none}
+.day{scroll-snap-align:start;flex:0 0 300px;min-width:0;border-radius:32px;padding:108px 22px 22px;position:relative;background:var(--sky)}
+.day:nth-child(3n+2){background:var(--sun2)}.day:nth-child(3n){background:#ffe1d9}
+.day svg{position:absolute;width:190px;height:190px;top:-46px;right:-20px}
+.day h3{font-size:34px}
+.day ul{list-style:none;margin:16px 0 0;padding:0}
+.day li{padding:12px 0;border-top:1.5px solid rgba(16,23,55,.14);display:grid;grid-template-columns:1fr auto;gap:2px 12px}
+.day li small{grid-column:1/-1;font-weight:600;font-size:13px;color:var(--muted)}
+.day li b{font-weight:600;line-height:1.3}
+.day li i{font-style:normal;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.nav{display:flex;gap:10px}
+.nav button{width:54px;height:54px;border-radius:50%;border:2px solid var(--ink);background:none;font:700 22px/1 var(--display);cursor:pointer;color:var(--ink)}
+.week .cap{font-size:14.5px;color:var(--muted);margin-top:6px}
+</style>
+<section class="week">
+  <div class="w head">
+    <div><h2>Egy kész hét,<br>nem ötletek</h2></div>
+    <p>Hét reggeli és hét vacsora. Ami nem tetszik, egy koppintással kicseréled. Amit a család nem evett meg, többet nem kerül elő.</p>
+    <div class="nav"><button type="button" id="prev" aria-label="Előző napok">‹</button><button type="button" id="next" aria-label="Következő napok">›</button></div>
+  </div>
+  <div class="rail" id="rail" tabindex="0" aria-label="A mintahét napjai">
+    <article class="day"><svg class="plate" aria-hidden="true"><use href="#p-salmon"/></svg><h3>Hétfő</h3><ul><li><small>Reggeli</small><b>Zabkása banánnal és darált dióval</b><i>10 perc</i></li><li><small>Vacsora</small><b>Lazac tepsiben brokkolival és édesburgonyával</b><i>20 perc</i></li></ul></article>
+    <article class="day"><svg class="plate" aria-hidden="true"><use href="#p-pasta"/></svg><h3>Kedd</h3><ul><li><small>Reggeli</small><b>Görög joghurt bogyós gyümölccsel</b><i>5 perc</i></li><li><small>Vacsora</small><b>Vöröslencsés paradicsomos tészta</b><i>20 perc</i></li></ul></article>
+    <article class="day"><svg class="plate" aria-hidden="true"><use href="#p-egg"/></svg><h3>Szerda</h3><ul><li><small>Reggeli</small><b>Rántotta paradicsommal, barna kenyérrel</b><i>10 perc</i></li><li><small>Vacsora</small><b>Csirkés-zöldséges serpenyős kuszkusszal</b><i>20 perc</i></li></ul></article>
+    <article class="day"><svg class="plate" aria-hidden="true"><use href="#p-curry"/></svg><h3>Csütörtök</h3><ul><li><small>Reggeli</small><b>Túrókrém zöldséghasábokkal</b><i>8 perc</i></li><li><small>Vacsora</small><b>Enyhe csicseriborsós curry bulgurral</b><i>20 perc</i></li></ul></article>
+    <article class="day"><svg class="plate" aria-hidden="true"><use href="#p-pasta"/></svg><h3>Péntek</h3><ul><li><small>Reggeli</small><b>Banános-zabos palacsinta</b><i>15 perc</i></li><li><small>Vacsora</small><b>Tonhalas tészta zöldborsóval</b><i>15 perc</i></li></ul></article>
+    <article class="day"><svg class="plate" aria-hidden="true"><use href="#p-tortilla"/></svg><h3>Szombat</h3><ul><li><small>Reggeli</small><b>Avokádós-tojásos pirítós</b><i>10 perc</i></li><li><small>Vacsora</small><b>Darált marhás-babos tortilla</b><i>20 perc</i></li></ul></article>
+    <article class="day"><svg class="plate" aria-hidden="true"><use href="#p-oats"/></svg><h3>Vasárnap</h3><ul><li><small>Reggeli</small><b>Éjszakai zab almával és fahéjjal</b><i>5 perc</i></li><li><small>Vacsora</small><b>Zöldséges frittata salátával</b><i>20 perc</i></li></ul></article>
+  </div>
+  <p class="w cap">Ez az a mintahét, amivel az alkalmazás indul. A tiédet a saját beállításaidból állítja össze.</p>
+</section>
+
+<style>
+.bento{padding:70px 22px 40px}
+.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:16px;margin-top:44px}
+.t{border-radius:34px;padding:30px;position:relative;overflow:hidden;min-height:300px;display:flex;flex-direction:column}
+.t h3{font-size:34px;line-height:1.02}
+.t p{margin-top:12px;max-width:26em}
+.t1{grid-column:span 7;background:var(--cobalt);color:#fff}
+.t2{grid-column:span 5;background:var(--tomato);color:#fff;justify-content:space-between}
+.t3{grid-column:span 4;background:var(--sun2)}
+.t4{grid-column:span 4;background:var(--ink);color:#fff}
+.t5{grid-column:span 4;background:var(--sky)}
+.t6{grid-column:span 12;background:var(--sun);display:grid;grid-template-columns:1fr 1.5fr;gap:30px;align-items:center;min-height:0}
+.t2 .num{font:800 clamp(120px,17vw,230px)/.8 var(--display);letter-spacing:-.06em}
+.cart{margin-top:auto;background:#fff;color:var(--ink);border-radius:22px;padding:6px 18px 14px;max-width:440px;transform:rotate(-1.2deg);align-self:flex-end;width:100%}
+.cart div{display:flex;justify-content:space-between;gap:16px;padding:11px 0;border-bottom:1.5px dashed #cfd5e6;font-size:15.5px}
+.cart div span:last-child{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cart .tot{border:0;padding-bottom:0;align-items:center}.cart .tot b{font:800 26px/1 var(--display);letter-spacing:-.02em;white-space:nowrap}
+.cart small{display:block;color:var(--muted);font-size:12.5px;margin-top:8px}
+.bars{margin-top:auto;display:grid;gap:10px}
+.bars div{display:grid;grid-template-columns:86px 1fr auto;gap:10px;align-items:center;font-size:14.5px;font-weight:600}
+.bars i{height:12px;border-radius:999px;background:var(--cobalt);display:block}
+.bars span{font-variant-numeric:tabular-nums}
+.step{margin-top:auto;background:rgba(255,255,255,.1);border-radius:20px;padding:16px}
+.step small{color:var(--sun);font-weight:600}
+.step b{display:block;font:700 22px/1.15 var(--display);letter-spacing:-.01em;margin:6px 0}
+.step em{font-style:normal;opacity:.8;font-size:14.5px}
+.t5 ul{margin:14px 0 0;padding:0;list-style:none}.t5 li{padding:10px 0;border-top:1.5px solid rgba(16,23,55,.14)}
+.t5 svg{position:absolute;width:150px;height:150px;right:-44px;bottom:-44px}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.three div{background:rgba(255,255,255,.55);border-radius:24px;padding:18px}
+.three b{font:800 64px/.9 var(--display);letter-spacing:-.05em;display:block;color:var(--cobalt)}
+.three span{font-weight:600;display:block;margin-top:8px;line-height:1.3}
+@media (max-width:900px){.t1,.t2,.t3,.t4,.t5{grid-column:span 12}.t6{grid-template-columns:1fr}.t{padding:24px;min-height:0;gap:20px}.three b{font-size:48px}.three div{padding:14px}}
+</style>
+<section class="w bento">
+  <h2>Amit levesz<br>a válladról</h2>
+  <div class="grid">
+    <div class="t t1"><h3>A lista magától kosár lesz</h3><p>Összevonja a hozzávalókat, a Kifli kínálatából kiválasztja a terméket és a csomagszámot, és megmutatja, mennyibe kerül egy-egy recept.</p>
+      <div class="cart"><div><span>Norvég lazacfilé, kb. 490 g</span><span>3 563 Ft</span></div><div><span>Brokkoli, 450 g</span><span>1 199 Ft</span></div><div><span>Tojás, M-es, 10 db</span><span>839 Ft</span></div><div class="tot"><span>Három tétel a kosárban</span><b>5 601 Ft</b></div><small>Példa a Kifli 2026. december 7-i áraival.</small></div></div>
+    <div class="t t2"><div class="num">20'</div><div><h3>A leghosszabb étel</h3><p>Előkészítéssel együtt. Egy serpenyő, egy lábas vagy egy tepsi, legfeljebb nyolc hozzávaló.</p></div></div>
+    <div class="t t3"><h3>Látod, mit eszel</h3><p>Minden ételnél becsült kalória és tápérték, egy felnőtt adagra.</p>
+      <div class="bars"><div>kalória<i style="width:70%"></i><span>560 kcal</span></div><div>fehérje<i style="width:54%"></i><span>27 g</span></div><div>szénhidrát<i style="width:92%"></i><span>92 g</span></div><div>rost<i style="width:44%"></i><span>14 g</span></div></div></div>
+    <div class="t t4"><h3>Főzés közben vezet</h3><p>Lépésenként, nagy betűkkel, hogy a pult mellől is olvasható legyen.</p>
+      <div class="step"><small>2. lépés a 4 közül</small><b>A zöldséget olajjal forgasd össze a tepsin, és süsd 8 percig.</b><em>Akkor jó, ha a brokkoli széle pirulni kezd.</em></div></div>
+    <div class="t t5"><h3>A gyerekek ugyanazt eszik</h3><ul><li>A csípős és az erős fűszer külön kerül az asztalra.</li><li>Főzés közben kevés a só.</li><li>A recept szól, ha a legkisebbnek valamit fel kell vágni.</li></ul><svg class="plate" aria-hidden="true"><use href="#p-oats"/></svg></div>
+    <div class="t t6"><div><h3>Mit értünk azon, hogy egészséges</h3><p>Nem diéta. Néhány egyszerű szabály, amit minden héten betart helyetted. Általános táplálkozási ajánlásokra épül, orvosi tanácsot nem helyettesít.</p></div>
+      <div class="three"><div><b>2×</b><span>hal egy héten, legalább</span></div><div><b>2×</b><span>hüvelyes, legalább</span></div><div><b>2×</b><span>vörös hús, legfeljebb</span></div></div></div>
+  </div>
+</section>
+
+<style>
+.how{padding:70px 22px 30px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;margin-top:44px;counter-reset:s}
+.steps div{counter-increment:s;border-top:4px solid var(--ink);padding-top:16px}
+.steps div::before{content:counter(s);font:800 110px/.8 var(--display);letter-spacing:-.06em;color:var(--sun);-webkit-text-stroke:3px var(--ink);display:block;margin-bottom:18px}
+.steps h3{font-size:30px}.steps p{margin-top:10px;color:var(--muted)}
+@media (max-width:900px){.steps{grid-template-columns:1fr}.steps div::before{font-size:84px}}
+</style>
+<section class="w how">
+  <h2>Három lépés, a harmadiknál már csak jóváhagysz</h2>
+  <div class="steps">
+    <div><h3>Elmondod, kik ülnek az asztalnál</h3><p>Hány felnőtt, hány gyerek, hány évesek. Mit nem esztek, milyen eszközök vannak a konyhában, mennyi a heti keret.</p></div>
+    <div><h3>Megkapod a hetet</h3><p>Minden ételnél ott az idő, a tápérték és egy mondat arról, miért jó választás. Amit nem kérsz, kicseréled.</p></div>
+    <div><h3>Megnyomod a gombot</h3><p>A hozzávalók a Kifli-kosaradba kerülnek. Átnézed, időpontot választasz, fizetsz.</p></div>
+  </div>
+</section>
+
+<style>
+.not{padding:60px 22px 30px}
+.not .box{border:3px solid var(--ink);border-radius:34px;padding:34px;display:grid;grid-template-columns:.8fr 1.2fr;gap:30px}
+.not h2{font-size:clamp(30px,3.6vw,46px)}
+.not ul{margin:0;padding-left:20px}.not li{margin-bottom:10px;max-width:36em}
+@media (max-width:900px){.not .box{grid-template-columns:1fr;padding:24px;gap:16px}}
+</style>
+<section class="w not">
+  <div class="box">
+    <h2>Amit még nem tud</h2>
+    <ul>
+      <li>Egyelőre csak a Kiflivel működik. A Tesco, az Auchan és a többi bolt akkor jön, ha ők is megnyitják ezt a lehetőséget.</li>
+      <li>A rendelést nem adja le helyetted. A kosarat megtölti, az időpontot és a fizetést te intézed a Kiflin.</li>
+      <li>A kalória és a tápérték becslés a hozzávalók alapján, nem laborban mért adat.</li>
+      <li>Ebédet és uzsonnát még nem tervez, csak reggelit és vacsorát.</li>
+      <li>Az ételekhez rajzolt tányérok tartoznak, fényképek még nincsenek.</li>
+    </ul>
+  </div>
+</section>
+
+<style>
+.inv{margin:50px 12px 0;background:var(--cobalt);color:#fff;border-radius:44px;position:relative;overflow:hidden}
+.inv .in{padding:90px 22px 96px;position:relative;max-width:1180px;margin:0 auto}
+.inv h2{font-size:clamp(46px,7.4vw,108px);color:var(--sun);max-width:9em}
+.inv p{font-size:19px;max-width:28em;margin:26px 0 30px}
+.inv .mail{display:inline-block;margin-left:14px;font-weight:600;border-bottom:2px solid var(--sun)}
+.inv svg{position:absolute;width:440px;height:440px;right:-120px;bottom:-140px;animation:spin 100s linear infinite}
+.inv svg.b{width:230px;height:230px;right:230px;bottom:auto;top:-90px;animation-direction:reverse}
+footer{padding:26px 22px 44px;font-size:14.5px;color:var(--muted);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+@media (max-width:900px){.inv{border-radius:32px;margin:40px 8px 0}.inv .in{padding:60px 16px 250px}.inv svg{width:340px;height:340px;right:-90px;bottom:-110px}.inv svg.b{display:none}.inv .mail{display:block;margin:16px 0 0;width:max-content}}
+</style>
+<section class="inv" id="meghivo">
+  <div class="in">
+    <h2>Kipróbálnád a saját konyhádban?</h2>
+    <p>A Hétfogás most zárt tesztben fut, néhány családdal. Olyanokat keresünk, akik hetente legalább egyszer rendelnek a Kifliről, és megírják, mi vált be és mi nem.</p>
+    <span class="pill sun">Írj nekünk</span><span class="mail">[ide kerül az e-mail címed]</span>
+  </div>
+  <svg class="plate" aria-hidden="true"><use href="#p-tortilla"/></svg><svg class="plate b" aria-hidden="true"><use href="#p-egg"/></svg>
+</section>
+<footer class="w">
+  <span>Kétgyerekes család konyhájában készült, mert nekünk is kellett.</span>
+  <span>A Hétfogás független fejlesztés, nem a Kifli terméke.</span>
+</footer>
+
+<script>
+(function(){var r=document.getElementById("rail");function go(d){r.scrollBy({left:d*318,behavior:"smooth"})}
+document.getElementById("prev").addEventListener("click",function(){go(-1)});
+document.getElementById("next").addEventListener("click",function(){go(1)});
+r.addEventListener("keydown",function(e){if(e.key==="ArrowRight"){go(1);e.preventDefault()}if(e.key==="ArrowLeft"){go(-1);e.preventDefault()}})})();
+</script>
+</body>
+</html>
