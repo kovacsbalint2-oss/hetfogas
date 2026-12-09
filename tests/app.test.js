@@ -12,6 +12,7 @@ const calls = { search: 0, added: null, checkout: 0 };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const dom = new JSDOM(html, {
+  url: "https://hetfogas.test/",
   runScripts: "dangerously",
   pretendToBeVisual: true,
   beforeParse(w) {
@@ -93,6 +94,11 @@ const $ = (id) => d.getElementById(id);
   assert.ok(rows.length > 20, "van elég tétel a listán");
   assert.ok(!rows.some((r) => /^(olívaolaj|fahéj|méz|vaj|fokhagyma)/i.test(r.querySelector("label").textContent)), "alapkészlet kiszűrve");
   assert.ok(rows.every((r) => r.querySelector(".prod")), "minden sorhoz termék");
+  // Regresszió: az alapkészlet ("bors", "só") nem szűrhet ki olyan hozzávalót, amelynek csak része a szó.
+  const names = rows.map((r) => r.querySelector("label").firstChild.textContent);
+  for (const must of ["fagyasztott zöldborsó", "csicseriborsó konzerv", "csökkentett sótartalmú szójaszósz"]) {
+    assert.ok(names.includes(must), "a listán marad: " + must);
+  }
 
   // 6. Kosártöltés: minden párosított tétel egy hívásban megy, utána link és letiltott gomb.
   $("cart").click();
@@ -101,7 +107,15 @@ const $ = (id) => d.getElementById(id);
   assert.ok(calls.added.every((i) => Number.isInteger(i.productId) && i.quantity >= 1), "érvényes tételek");
   assert.equal(calls.checkout, 1, "kosárlink lekérve");
   assert.ok($("kstatus").querySelector('a[href^="https://"]'), "https kosárlink");
-  assert.ok($("cart").disabled, "második hozzáadás letiltva");
+  // Regresszió: ismételt kattintás nem tölt újra megerősítés nélkül.
+  const firstFill = calls.added;
+  calls.added = null;
+  $("cart").click();
+  await wait(200);
+  assert.equal(calls.added, null, "második kattintás nem ad hozzá semmit");
+  assert.match($("kstatus").textContent, /duplán/, "figyelmeztet a duplázásra");
+  assert.equal($("cart").textContent, "Mégis hozzáadom újra");
+  assert.ok(firstFill.length > 0);
 
   // 7. Elkészítés: lépésenkénti nézet, részletes magyarázattal.
   d.querySelector(".meal .btn.primary").click();
@@ -116,6 +130,21 @@ const $ = (id) => d.getElementById(id);
   [...d.querySelectorAll(".meal .fbk .btn")].find((b) => b.textContent === "Nem vált be").click();
   await wait(100);
   assert.ok(d.querySelectorAll("#shop li").length < before, "kevesebb tétel a listán");
+  assert.ok(d.querySelector('.meal .fbk .btn[aria-pressed="true"]'), "a visszajelzés gombja lenyomott állapotú");
+  // Regresszió: elavult árakkal a kosár gomb le van tiltva, és kattintásra sem tölt.
+  assert.ok($("cart").disabled, "elavult árakkal nincs kosártöltés");
+  assert.equal($("cart").textContent, "Előbb frissítsd az árakat");
+  $("cart").disabled = false;
+  $("cart").click();
+  await wait(200);
+  assert.equal(calls.added, null, "elavult listával nem megy hívás a kosárba");
+
+  // A kosárlink csak a Kifli saját címére mutathat.
+  assert.equal(dom.window.isKifliUrl("https://www.kifli.hu/rendeles"), true);
+  assert.equal(dom.window.isKifliUrl("https://evil.example/kifli.hu"), false);
+  assert.equal(dom.window.isKifliUrl("http://www.kifli.hu/"), false);
+  assert.equal(dom.window.isPantryItem("őrölt bors", ["só", "bors"]), true);
+  assert.equal(dom.window.isPantryItem("vajbab", ["vaj"]), false);
 
   assert.deepEqual(errors, [], "nincs futásidejű hiba");
   console.log("Minden ellenőrzés rendben (8 csoport).");

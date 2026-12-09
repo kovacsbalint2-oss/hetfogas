@@ -234,7 +234,7 @@ const DAYS=["Hétfő","Kedd","Szerda","Csütörtök","Péntek","Szombat","Vasár
 const DEF={adults:2,kids:"2, 5",ban:"",tools:"tűzhely, sütő, botmixer",pantry:"olívaolaj, só, bors, fahéj, méz, vaj, fokhagyma",budget:45000};
 let S={settings:{...DEF},week:SAMPLE,banned:[],liked:[],done:{},kifli:null};
 const $=id=>document.getElementById(id);
-function h(tag,attrs,...kids){const e=document.createElement(tag);for(const k in attrs||{}){const v=attrs[k];if(k==="class")e.className=v;else if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else if(v===true)e.setAttribute(k,"");else if(v!==false&&v!=null)e.setAttribute(k,v)}for(const c of kids.flat()){if(c==null||c===false)continue;e.append(c.nodeType?c:document.createTextNode(String(c)))}return e}
+function h(tag,attrs,...kids){const e=document.createElement(tag);for(const k in attrs||{}){const v=attrs[k];if(k==="class")e.className=v;else if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else if(k.startsWith("aria-"))e.setAttribute(k,String(v));else if(v===true)e.setAttribute(k,"");else if(v!==false&&v!=null)e.setAttribute(k,v)}for(const c of kids.flat()){if(c==null||c===false)continue;e.append(c.nodeType?c:document.createTextNode(String(c)))}return e}
 
 /* --- tárolás: megosztott db, ha van; különben a böngésző --- */
 let db=null,busy=false;
@@ -282,9 +282,17 @@ function render(){const w=S.week;
 function status(t){const s=$("status");s.hidden=!t;s.textContent=t||""}
 
 /* --- bevásárlólista --- */
+/* Alapkészlet: csak teljes névre vagy teljes szóra illeszkedik ("bors" nem szűri ki a "zöldborsó"-t). */
+function isPantryItem(name,pantry){const words=" "+name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim()+" ";
+  return pantry.some(p=>{const q=p.toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();return q&&words.includes(" "+q+" ")})}
+/* Kosártöltés nyoma: eszközönként tároljuk, mert a Kifli-kosár a néző saját fiókjához tartozik, nem a családi állapothoz. */
+const CART_KEY="hetfogas-carted";let confirmAgain=false;
+const weekId=()=>String(S.week.at||"sample");
+function cartInfo(){try{const c=JSON.parse(localStorage.getItem(CART_KEY)||"null");return c&&c.week===weekId()?c:null}catch(e){return null}}
+function markCarted(){try{localStorage.setItem(CART_KEY,JSON.stringify({week:weekId(),at:Date.now()}))}catch(e){}}
 function shopItems(){const pantry=S.settings.pantry.split(",").map(x=>x.trim().toLowerCase()).filter(Boolean),map=new Map();
   for(const d of S.week.days)for(const m of[d.b,d.d]){if(m.fb==="no")continue;for(const i of m.ing||[]){const n=String(i.n).trim(),low=n.toLowerCase();
-    if(pantry.some(p=>low===p||low.includes(p)))continue;const key=low+"|"+i.u,cur=map.get(key);
+    if(isPantryItem(low,pantry))continue;const key=low+"|"+i.u,cur=map.get(key);
     if(cur)cur.q+=Number(i.q)||0;else map.set(key,{n,q:Number(i.q)||0,u:i.u,key})}}
   return[...map.values()].sort((a,b)=>a.n.localeCompare(b.n,"hu"))}
 const qty=i=>(Math.round(i.q*10)/10)+" "+i.u;
@@ -308,12 +316,13 @@ function renderShop(){const items=shopItems(),map=prices();
     sum.className="sum"+(bud&&total>bud?" over":"");$("sumval").textContent=ft(total);
     const stale=S.kifli.sig!==sig(items);
     $("sumlabel").textContent="Kosár összesen"+(bud?" (keret: "+ft(bud)+")":"")+(miss?", "+miss+" tétel nélkül":"")+". Árak: "+new Date(S.kifli.at).toLocaleString("hu-HU",{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})+(stale?". A hét azóta változott, kérd le újra.":".");
-    $("price").textContent="Árak frissítése";$("cart").textContent=S.kifli.carted&&!stale?"Már a Kifli-kosárban van":"Kosárba teszem a Kiflin";if(S.kifli.carted&&!stale)$("cart").disabled=true}
+    $("price").textContent="Árak frissítése";$("cart").textContent=stale?"Előbb frissítsd az árakat":cartInfo()?(confirmAgain?"Mégis hozzáadom újra":"Újra a kosárba teszem"):"Kosárba teszem a Kiflin";if(stale)$("cart").disabled=true}
   else $("price").textContent="Árak lekérése a Kifliről"}
 
 /* --- Kifli: árak és kosár a néző saját Kifli-csatlakozóján át --- */
 let mcp,kbusy=false,lastShape="";
-function kstatus(t,link){status(t);const s=$("kstatus");s.hidden=!t;s.replaceChildren(t||"");if(link&&/^https:\/\//.test(link))s.append(" ",h("a",{href:link,target:"_blank",rel:"noopener"},"Kosár megnyitása a Kiflin"))}
+function kstatus(t,link){status(t);const s=$("kstatus");s.hidden=!t;s.replaceChildren(t||"");if(isKifliUrl(link))s.append(" ",h("a",{href:link,target:"_blank",rel:"noopener noreferrer"},"Kosár megnyitása a Kiflin"))}
+function isKifliUrl(u){try{const x=new URL(u);return x.protocol==="https:"&&(x.hostname==="kifli.hu"||x.hostname.endsWith(".kifli.hu"))}catch(e){return false}}
 async function kifli(tool,input){if(mcp===undefined){try{mcp=window.claude?await window.claude.use("mcp"):null}catch(e){mcp=null}}
   if(!mcp)throw{code:"capability_disabled"};return(await mcp.callTool("Kifli",tool,input)).payload}
 function kerr(e,write){switch(e&&e.code){
@@ -345,12 +354,14 @@ Minden hozzávalóra adj választ, az "i" sorszámával hivatkozva. Válasz kiz�
       for(const a of r||[]){const f=part.find(z=>z.i===Number(a.i))||part.find(z=>z.key===a.key),c=f&&f.c.find(z=>Number(z.id)===Number(a.productId));if(!c)continue;
         const packs=Math.min(20,Math.max(1,Math.round(Number(a.packs)||1))),frac=Math.min(packs,Math.max(0.02,Number(a.frac)||packs));map[f.key]={id:c.id,name:c.name,amt:c.amt,price:c.price,packs,frac}}}
     if(!Object.keys(map).length)throw{code:"no-match"};
-    S.kifli={at:Date.now(),sig:sig(items),map,carted:false};await persist();kstatus("")}
+    confirmAgain=false;S.kifli={at:Date.now(),sig:sig(items),map};await persist();kstatus("")}
   catch(e){kstatus(kerr(e,false))}
   kbusy=false;render()}
-async function fillCart(){const map=prices();if(kbusy||!map)return;const items=shopItems().filter(i=>map[i.key]).map(i=>({productId:map[i.key].id,quantity:map[i.key].packs}));if(!items.length)return;
+async function fillCart(){const map=prices();if(kbusy||!map||S.kifli.sig!==sig(shopItems()))return;
+  const prev=cartInfo();if(prev&&!confirmAgain){confirmAgain=true;kstatus("Ebből a hétből már tettél tételeket a Kifli-kosaradba ("+new Date(prev.at).toLocaleString("hu-HU",{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})+"). Ha újra hozzáadod, duplán lesznek benne. Nézd meg előbb a kosarat a Kiflin.");renderShop();return}
+  const items=shopItems().filter(i=>map[i.key]).map(i=>({productId:map[i.key].id,quantity:map[i.key].packs}));if(!items.length)return;
   kbusy=true;renderShop();kstatus(items.length+" termék kerül a Kifli-kosaradba…");
-  try{await kifli("add_items_to_cart",{context:"Adding the weekly meal plan ingredients to the cart.",items});S.kifli.carted=true;await persist();
+  try{await kifli("add_items_to_cart",{context:"Adding the weekly meal plan ingredients to the cart.",items});markCarted();confirmAgain=false;
     let link="";try{const p=await kifli("get_checkout_link",{context:"Linking to the cart for review and checkout."});const m=JSON.stringify(p||"").match(/https:\/\/[^\s"'\\]+/);link=m?m[0]:""}catch(e){}
     kstatus(items.length+" termék a Kifli-kosaradban van. Időpontot választani és fizetni a Kifli felületén tudsz.",link)}
   catch(e){kstatus(kerr(e,true))}
@@ -427,8 +438,8 @@ ${brief()}
 - A 7 vacsorából legalább 2 "hal" és legalább 2 "huvelyes" kategóriájú, legfeljebb 2 "voroshus", legfeljebb 1 "feldolgozott". Ugyanaz a fő fehérje ne ismétlődjön két egymást követő vacsoránál. Ne legyen két azonos étel.
 Válasz kizárólag JSON: {"days":[{"b":${MEAL_FMT},"d":${MEAL_FMT}}]} pontosan 7 nappal.`);
     if(!r||!Array.isArray(r.days)||r.days.length!==7)throw new Error("bad");
-    S.week={sample:false,days:r.days.map(d=>({b:clean(d.b),d:clean(d.d)}))};S.done={};S.kifli=null;await persist();status("");}
-  catch(e){status(e.message==="no-sample"?"A generálás ebben a nézetben nem érhető el. Nyisd meg az oldalt a Claude-ban bejelentkezve.":"Nem sikerült új hetet készíteni. Próbáld újra egy perc múlva.")}
+    S.week={sample:false,at:Date.now(),days:r.days.map(d=>({b:clean(d.b),d:clean(d.d)}))};S.done={};S.kifli=null;await persist();status("");}
+  catch(e){status((e&&e.message)==="no-sample"?"A generálás ebben a nézetben nem érhető el. Nyisd meg az oldalt a Claude-ban bejelentkezve.":"Nem sikerült új hetet készíteni. Próbáld újra egy perc múlva.")}
   busy=false;render();fillNut()}
 async function swap(di,slot){if(busy)return;busy=true;render();const old=S.week.days[di][slot];status("Keresek helyette másikat: "+old.name);
   try{const others=S.week.days.flatMap(d=>[d.b.name,d.d.name]);
@@ -438,7 +449,7 @@ ${brief()}
 - A hét vacsorái jelenleg kategória szerint: ${S.week.days.map(d=>d.d.cat).join(", ")}. A csere után is maradjon legalább 2 hal és 2 hüvelyes vacsora, legfeljebb 2 vörös hús.
 Válasz kizárólag JSON: ${MEAL_FMT}`);
     S.week.days[di][slot]=clean(r);S.week.sample=false;await persist();status("")}
-  catch(e){status(e.message==="no-sample"?"A csere ebben a nézetben nem érhető el. Nyisd meg az oldalt a Claude-ban bejelentkezve.":"A csere nem sikerült. Próbáld újra egy perc múlva.")}
+  catch(e){status((e&&e.message)==="no-sample"?"A csere ebben a nézetben nem érhető el. Nyisd meg az oldalt a Claude-ban bejelentkezve.":"A csere nem sikerült. Próbáld újra egy perc múlva.")}
   busy=false;render();fillNut()}
 function fb(di,slot,v){const m=S.week.days[di][slot];m.fb=m.fb===v?null:v;
   S.banned=S.banned.filter(n=>n!==m.name);S.liked=S.liked.filter(n=>n!==m.name);
