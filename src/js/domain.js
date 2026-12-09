@@ -6,7 +6,7 @@ const Domain = (() => {
 
   function cleanText(value, maxLength) {
     if (typeof value !== "string" && typeof value !== "number") return "";
-    return String(value).replace(/\s+/g, " ").trim().slice(0, maxLength);
+    return String(value).replace(/\s+/g, " ").trim().slice(0, maxLength).trim();
   }
 
   function normalizeName(name) {
@@ -22,6 +22,18 @@ const Domain = (() => {
     if (typeof value !== "number" && (typeof value !== "string" || value.trim() === "")) return null;
     const number = Number(value);
     return Number.isFinite(number) && number >= min && number <= max ? number : null;
+  }
+
+  /* Szám generált adatból: a "15 perc" vagy "1,5" alakú szöveg elejéről is kiolvassa az értéket. */
+  function looseNumber(value, min, max) {
+    const strict = numberInRange(value, min, max);
+    if (strict !== null || typeof value !== "string") return strict;
+    const match = value.replace(",", ".").match(/-?\d+(\.\d+)?/);
+    return match ? numberInRange(Number(match[0]), min, max) : null;
+  }
+
+  function isIndex(value) {
+    return Number.isInteger(value) && value >= 0;
   }
 
   function splitList(text) {
@@ -42,16 +54,17 @@ const Domain = (() => {
   function parseIngredient(raw) {
     if (!raw || typeof raw !== "object") return null;
     const name = cleanText(raw.name ?? raw.n, LIMITS.nameLength);
-    const quantity = numberInRange(raw.quantity ?? raw.q, 0.01, LIMITS.ingredientQuantity);
+    if (!name) return null;
+    // Hiányzó vagy értelmezhetetlen mennyiségnél ("ízlés szerint") a hozzávaló a listán marad, 1 egységgel.
+    const quantity = looseNumber(raw.quantity ?? raw.q, 0.01, LIMITS.ingredientQuantity) ?? 1;
     const unit = cleanText(raw.unit ?? raw.u, 12).toLowerCase() || "db";
-    if (!name || quantity === null) return null;
     return { name, quantity, unit };
   }
 
   function parseNutrition(raw) {
     if (!raw || typeof raw !== "object") return null;
-    const kcal = numberInRange(raw.kcal, 1, LIMITS.kcal);
-    const grams = (value) => numberInRange(value, 0, LIMITS.nutrientGrams);
+    const kcal = looseNumber(raw.kcal, 1, LIMITS.kcal);
+    const grams = (value) => looseNumber(value, 0, LIMITS.nutrientGrams);
     const protein = grams(raw.protein ?? raw.p);
     const carbs = grams(raw.carbs ?? raw.c);
     const fat = grams(raw.fat ?? raw.f);
@@ -94,12 +107,13 @@ const Domain = (() => {
   function parseMeal(raw) {
     if (!raw || typeof raw !== "object") return null;
     const name = cleanText(raw.name, LIMITS.nameLength);
-    const minutes = numberInRange(raw.minutes ?? raw.min, 1, LIMITS.mealMinutes);
+    // Értelmezhetetlen időnél a megengedett legnagyobbat feltételezzük, hogy egy elírás ne dobja el az egész hetet.
+    const minutes = looseNumber(raw.minutes ?? raw.min, 1, LIMITS.mealMinutes) ?? MAX_MINUTES;
     const ingredients = (Array.isArray(raw.ingredients ?? raw.ing) ? raw.ingredients ?? raw.ing : [])
       .map(parseIngredient)
       .filter(Boolean)
       .slice(0, LIMITS.ingredientsPerMeal);
-    if (!name || minutes === null || !ingredients.length) return null;
+    if (!name || !ingredients.length) return null;
 
     const category = raw.category ?? raw.cat;
     const feedback = raw.feedback ?? raw.fb;
@@ -126,9 +140,12 @@ const Domain = (() => {
       return breakfast && dinner ? { breakfast, dinner } : null;
     });
     if (days.includes(null)) return null;
+    const createdAt = numberInRange(raw.createdAt ?? raw.at, 0, Number.MAX_SAFE_INTEGER) || 0;
     return {
+      // A hét azonosítója a keletkezésekor rögzül, és csere vagy visszajelzés nem változtat rajta.
+      id: cleanText(raw.id, 40) || (createdAt ? String(createdAt) : SAMPLE_WEEK_ID),
       sample: raw.sample === true,
-      createdAt: numberInRange(raw.createdAt ?? raw.at, 0, Number.MAX_SAFE_INTEGER) || 0,
+      createdAt,
       days,
     };
   }
@@ -220,6 +237,18 @@ const Domain = (() => {
       likedNames: parseNameList(raw.likedNames ?? raw.liked),
       checkedItems: parseCheckedItems(raw.checkedItems ?? raw.done),
       prices: parsePrices(raw.prices ?? raw.kifli),
+    };
+  }
+
+  /* Sérült hetet tartalmazó böngészős mentés mentése: a beállítások és a visszajelzések megmaradnak, a hét a mintahét lesz.
+     Megosztott állapotra nem használjuk, mert ott egy sérült mentés nem írhatja felül a család hetét. */
+  function recoverState(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    return {
+      ...defaultState(),
+      settings: parseSettings(raw.settings),
+      rejectedNames: parseNameList(raw.rejectedNames ?? raw.banned),
+      likedNames: parseNameList(raw.likedNames ?? raw.liked),
     };
   }
 
@@ -407,7 +436,7 @@ const Domain = (() => {
     const priceMap = {};
     for (const choice of firstArrayIn(raw)) {
       if (!choice || typeof choice !== "object") continue;
-      const item = itemsWithCandidates[Number(choice.index)];
+      const item = isIndex(choice.index) ? itemsWithCandidates[choice.index] : null;
       if (!item) continue;
       const product = item.candidates.find((candidate) => candidate.id === Number(choice.productId));
       if (!product) continue;
@@ -457,6 +486,7 @@ const Domain = (() => {
     formatQuantity,
     householdSize,
     ingredientKey,
+    isIndex,
     isKifliUrl,
     isPantryItem,
     mealCost,
@@ -470,6 +500,7 @@ const Domain = (() => {
     parseState,
     parseSteps,
     parseWeek,
+    recoverState,
     searchKeyword,
     shoppingItems,
     shoppingSignature,

@@ -161,6 +161,8 @@ dialog[open]{animation:up .3s cubic-bezier(.2,.8,.2,1)}
 <div class="wrap">
 <div class="brand"><svg aria-hidden="true"><use href="#p-egg"/></svg>Hétfogás</div>
 
+<p class="status warn" id="sync" role="status" hidden></p>
+
 <header class="top">
   <div><h1 id="title">A hét menüje</h1><p class="muted" id="sub">Mintahét. Készíts sajátot a beállításaitok alapján.</p></div>
   <button class="btn primary" id="gen">Új hét</button>
@@ -171,7 +173,6 @@ dialog[open]{animation:up .3s cubic-bezier(.2,.8,.2,1)}
 <p class="status" id="status" role="status" hidden></p>
 
 <main id="v-week"></main>
-<p class="status warn" id="sync" role="status" hidden></p>
 
 <section id="v-list" hidden>
   <div class="list-head"><h2 class="vt">Bevásárlás</h2><button class="btn small" id="copy">Lista másolása</button></div>
@@ -249,6 +250,7 @@ const SLOTS = ["breakfast", "dinner"];
 const SLOT_LABEL = { breakfast: "Reggeli", dinner: "Vacsora" };
 const DAY_NAMES = ["Hétfő", "Kedd", "Szerda", "Csütörtök", "Péntek", "Szombat", "Vasárnap"];
 const DAYS_IN_WEEK = 7;
+const SAMPLE_WEEK_ID = "sample";
 
 const FEEDBACK = { LIKED: "ok", REJECTED: "no" };
 
@@ -294,6 +296,7 @@ const REJECTED_NAMES_IN_PROMPT = 40;
 const STATE_VERSION = 2;
 const LOCAL_STATE_KEY = "menu-state";
 const LOCAL_CART_KEY = "hetfogas-carted";
+const LOCAL_SYNC_KEY = "hetfogas-synced-at";
 const SHARED_STATE_PATH = "app/state";
 
 // ===== sample-week.js =====
@@ -988,7 +991,7 @@ const Domain = (() => {
 
   function cleanText(value, maxLength) {
     if (typeof value !== "string" && typeof value !== "number") return "";
-    return String(value).replace(/\s+/g, " ").trim().slice(0, maxLength);
+    return String(value).replace(/\s+/g, " ").trim().slice(0, maxLength).trim();
   }
 
   function normalizeName(name) {
@@ -1004,6 +1007,18 @@ const Domain = (() => {
     if (typeof value !== "number" && (typeof value !== "string" || value.trim() === "")) return null;
     const number = Number(value);
     return Number.isFinite(number) && number >= min && number <= max ? number : null;
+  }
+
+  /* Szám generált adatból: a "15 perc" vagy "1,5" alakú szöveg elejéről is kiolvassa az értéket. */
+  function looseNumber(value, min, max) {
+    const strict = numberInRange(value, min, max);
+    if (strict !== null || typeof value !== "string") return strict;
+    const match = value.replace(",", ".").match(/-?\d+(\.\d+)?/);
+    return match ? numberInRange(Number(match[0]), min, max) : null;
+  }
+
+  function isIndex(value) {
+    return Number.isInteger(value) && value >= 0;
   }
 
   function splitList(text) {
@@ -1024,16 +1039,17 @@ const Domain = (() => {
   function parseIngredient(raw) {
     if (!raw || typeof raw !== "object") return null;
     const name = cleanText(raw.name ?? raw.n, LIMITS.nameLength);
-    const quantity = numberInRange(raw.quantity ?? raw.q, 0.01, LIMITS.ingredientQuantity);
+    if (!name) return null;
+    // Hiányzó vagy értelmezhetetlen mennyiségnél ("ízlés szerint") a hozzávaló a listán marad, 1 egységgel.
+    const quantity = looseNumber(raw.quantity ?? raw.q, 0.01, LIMITS.ingredientQuantity) ?? 1;
     const unit = cleanText(raw.unit ?? raw.u, 12).toLowerCase() || "db";
-    if (!name || quantity === null) return null;
     return { name, quantity, unit };
   }
 
   function parseNutrition(raw) {
     if (!raw || typeof raw !== "object") return null;
-    const kcal = numberInRange(raw.kcal, 1, LIMITS.kcal);
-    const grams = (value) => numberInRange(value, 0, LIMITS.nutrientGrams);
+    const kcal = looseNumber(raw.kcal, 1, LIMITS.kcal);
+    const grams = (value) => looseNumber(value, 0, LIMITS.nutrientGrams);
     const protein = grams(raw.protein ?? raw.p);
     const carbs = grams(raw.carbs ?? raw.c);
     const fat = grams(raw.fat ?? raw.f);
@@ -1076,12 +1092,13 @@ const Domain = (() => {
   function parseMeal(raw) {
     if (!raw || typeof raw !== "object") return null;
     const name = cleanText(raw.name, LIMITS.nameLength);
-    const minutes = numberInRange(raw.minutes ?? raw.min, 1, LIMITS.mealMinutes);
+    // Értelmezhetetlen időnél a megengedett legnagyobbat feltételezzük, hogy egy elírás ne dobja el az egész hetet.
+    const minutes = looseNumber(raw.minutes ?? raw.min, 1, LIMITS.mealMinutes) ?? MAX_MINUTES;
     const ingredients = (Array.isArray(raw.ingredients ?? raw.ing) ? raw.ingredients ?? raw.ing : [])
       .map(parseIngredient)
       .filter(Boolean)
       .slice(0, LIMITS.ingredientsPerMeal);
-    if (!name || minutes === null || !ingredients.length) return null;
+    if (!name || !ingredients.length) return null;
 
     const category = raw.category ?? raw.cat;
     const feedback = raw.feedback ?? raw.fb;
@@ -1108,9 +1125,12 @@ const Domain = (() => {
       return breakfast && dinner ? { breakfast, dinner } : null;
     });
     if (days.includes(null)) return null;
+    const createdAt = numberInRange(raw.createdAt ?? raw.at, 0, Number.MAX_SAFE_INTEGER) || 0;
     return {
+      // A hét azonosítója a keletkezésekor rögzül, és csere vagy visszajelzés nem változtat rajta.
+      id: cleanText(raw.id, 40) || (createdAt ? String(createdAt) : SAMPLE_WEEK_ID),
       sample: raw.sample === true,
-      createdAt: numberInRange(raw.createdAt ?? raw.at, 0, Number.MAX_SAFE_INTEGER) || 0,
+      createdAt,
       days,
     };
   }
@@ -1202,6 +1222,18 @@ const Domain = (() => {
       likedNames: parseNameList(raw.likedNames ?? raw.liked),
       checkedItems: parseCheckedItems(raw.checkedItems ?? raw.done),
       prices: parsePrices(raw.prices ?? raw.kifli),
+    };
+  }
+
+  /* Sérült hetet tartalmazó böngészős mentés mentése: a beállítások és a visszajelzések megmaradnak, a hét a mintahét lesz.
+     Megosztott állapotra nem használjuk, mert ott egy sérült mentés nem írhatja felül a család hetét. */
+  function recoverState(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    return {
+      ...defaultState(),
+      settings: parseSettings(raw.settings),
+      rejectedNames: parseNameList(raw.rejectedNames ?? raw.banned),
+      likedNames: parseNameList(raw.likedNames ?? raw.liked),
     };
   }
 
@@ -1389,7 +1421,7 @@ const Domain = (() => {
     const priceMap = {};
     for (const choice of firstArrayIn(raw)) {
       if (!choice || typeof choice !== "object") continue;
-      const item = itemsWithCandidates[Number(choice.index)];
+      const item = isIndex(choice.index) ? itemsWithCandidates[choice.index] : null;
       if (!item) continue;
       const product = item.candidates.find((candidate) => candidate.id === Number(choice.productId));
       if (!product) continue;
@@ -1439,6 +1471,7 @@ const Domain = (() => {
     formatQuantity,
     householdSize,
     ingredientKey,
+    isIndex,
     isKifliUrl,
     isPantryItem,
     mealCost,
@@ -1452,6 +1485,7 @@ const Domain = (() => {
     parseState,
     parseSteps,
     parseWeek,
+    recoverState,
     searchKeyword,
     shoppingItems,
     shoppingSignature,
@@ -1515,8 +1549,9 @@ const Llm = {
     if (!sampler) throw new AppError(ERROR.NO_LLM);
     try {
       return await sampler.json(prompt, { modelTier, cache: false });
-    } catch (error) {
-      throw toAppError(error, ERROR.LLM_FAILED);
+    } catch {
+      // A modell hibakódjai nem a Kifliről szólnak: egyetlen saját kódra fordítjuk őket.
+      throw new AppError(ERROR.LLM_FAILED);
     }
   },
 };
@@ -1573,6 +1608,8 @@ function describeError(error, { cartWrite = false } = {}) {
   switch (code) {
     case ERROR.NO_LLM:
       return "Ehhez Claude kell, de ebben a nézetben nem érhető el. Nyisd meg az oldalt a Claude-ban bejelentkezve.";
+    case ERROR.LLM_FAILED:
+      return "Claude most nem válaszolt. Próbáld újra egy perc múlva.";
     case ERROR.BAD_ANSWER:
       return "Claude válasza nem volt használható. Próbáld újra.";
     case ERROR.NO_RESULTS:
@@ -1607,14 +1644,20 @@ function describeError(error, { cartWrite = false } = {}) {
 
 // ===== state.js =====
 /* Állapotkezelő: az egyetlen hely, ahol az alkalmazás állapota él és változik.
-   Minden betöltött adat a Domain.parseState ellenőrzésén megy át. A mentés a böngészőbe azonnali,
-   a megosztott tárba sorba állítva történik, és a hibája látható a felületen. */
+
+   Mentés két helyre történik: a böngészőbe azonnal, a családdal megosztott tárba sorba állítva.
+   Az egyeztetés alapja a `syncedAt`: annak a megosztott állapotnak az időbélyege, amellyel ez az eszköz
+   utoljára szinkronban volt. Ha a megosztott állapot ennél újabb, azt valaki más írta azóta.
+   A helyi módosítások időbélyegéhez szándékosan nem hasonlítunk: egy koppintás a tár válasza előtt
+   különben "újabbá" tenné a helyi állapotot, és felülírná vele a család hetét. */
 
 const Store = (() => {
   let state = Domain.defaultState();
   let sharedDb = null;
-  let lastSeenRemoteAt = 0;
-  let startedFromDefault = true; // nincs saját mentés: bármilyen érvényes megosztott állapot jobb az alapnál
+  let syncedAt = readSyncedAt();
+  let firstSyncDone = false;
+  let forceNextWrite = false;
+  let flushScheduled = false;
   let writeQueue = Promise.resolve();
   const listeners = new Set();
   const sync = { failed: false, replacedByRemote: false };
@@ -1635,11 +1678,18 @@ const Store = (() => {
     for (const listener of listeners) listener(reason);
   }
 
+  function setSyncFailed(failed) {
+    if (sync.failed === failed) return;
+    sync.failed = failed;
+    notify("sync");
+  }
+
   // ---------- böngésző ----------
 
   function readLocal() {
     try {
-      return Domain.parseState(JSON.parse(localStorage.getItem(LOCAL_STATE_KEY) || "null"));
+      const raw = JSON.parse(localStorage.getItem(LOCAL_STATE_KEY) || "null");
+      return Domain.parseState(raw) || Domain.recoverState(raw);
     } catch {
       return null; // nincs tároló, vagy sérült a mentés: az alapállapottal indulunk
     }
@@ -1653,8 +1703,27 @@ const Store = (() => {
     }
   }
 
+  function readSyncedAt() {
+    try {
+      const value = Number(localStorage.getItem(LOCAL_SYNC_KEY));
+      return Number.isFinite(value) && value > 0 ? value : 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  function setSyncedAt(value) {
+    syncedAt = value;
+    try {
+      localStorage.setItem(LOCAL_SYNC_KEY, String(value));
+    } catch {
+      // Tároló nélkül az érték a munkamenet végéig a memóriában él.
+    }
+  }
+
   // ---------- megosztott tár ----------
 
+  /* A megosztott állapot ellenőrzött alakja, vagy null, ha nincs vagy nem érvényes. */
   async function readRemote() {
     const snapshot = await sharedDb.doc(SHARED_STATE_PATH).get();
     const data = snapshot && typeof snapshot.data === "function" ? snapshot.data() : snapshot && (snapshot.data || snapshot);
@@ -1662,93 +1731,109 @@ const Store = (() => {
     try {
       return Domain.parseState(JSON.parse(data.json));
     } catch {
-      return null; // sérült megosztott mentés: nem vesszük át
+      return null;
     }
   }
 
   function adoptRemote(remote) {
     state = remote;
-    lastSeenRemoteAt = remote.updatedAt;
+    forceNextWrite = false;
+    setSyncedAt(remote.updatedAt);
     writeLocal();
   }
 
-  /* Egy írás a megosztott tárba. Előtte újraolvasunk: ha közben más eszközön új hét készült,
-     azt vesszük át, és a saját módosításunkat eldobjuk, hogy ne írjuk felül a másik hetét. */
-  async function flushRemote() {
-    if (!sharedDb) return;
-    try {
-      const remote = await readRemote();
-      const remoteIsNewer = remote && remote.updatedAt > lastSeenRemoteAt;
-      if (remoteIsNewer && remote.week.createdAt !== state.week.createdAt) {
-        adoptRemote(remote);
-        sync.replacedByRemote = true;
-        sync.failed = false;
-        notify("remote");
-        return;
-      }
-      const snapshot = state;
-      await sharedDb.doc(SHARED_STATE_PATH).set({ json: JSON.stringify(snapshot) });
-      lastSeenRemoteAt = Math.max(lastSeenRemoteAt, snapshot.updatedAt);
-      if (sync.failed) {
-        sync.failed = false;
-        notify("sync");
-      }
-    } catch {
-      if (!sync.failed) {
-        sync.failed = true;
-        notify("sync");
-      }
-    }
+  function hasUnsyncedChanges() {
+    return state.updatedAt > syncedAt;
   }
 
-  function queueRemoteWrite() {
-    writeQueue = writeQueue.then(flushRemote);
+  /* Megosztott állapot beolvasása és döntés: átvesszük, vagy a sajátunkat írjuk ki.
+     Az első egyeztetésnél a megosztott állapot a mérvadó, ha ez az eszköz még sosem szinkronizált. */
+  async function reconcile() {
+    const remote = await readRemote();
+    const neverSynced = !firstSyncDone && syncedAt === 0;
+    firstSyncDone = true;
+    if (remote && (remote.updatedAt > syncedAt || neverSynced)) {
+      const hadLocalEdits = hasUnsyncedChanges();
+      adoptRemote(remote);
+      sync.replacedByRemote = hadLocalEdits;
+      notify("remote");
+      return;
+    }
+    if (hasUnsyncedChanges()) await writeRemote(remote);
+  }
+
+  /* Egy írás a megosztott tárba. Ha közben más eszközön másik hét készült, azt vesszük át,
+     kivéve ha itt a felhasználó éppen most kért új hetet: akkor az övé az érvényes. */
+  async function writeRemote(knownRemote) {
+    const remote = knownRemote === undefined ? await readRemote() : knownRemote;
+    const changedElsewhere = remote && remote.updatedAt > syncedAt;
+    if (changedElsewhere && remote.week.id !== state.week.id && !forceNextWrite) {
+      adoptRemote(remote);
+      sync.replacedByRemote = true;
+      notify("remote");
+      return;
+    }
+    const snapshot = state;
+    await sharedDb.doc(SHARED_STATE_PATH).set({ json: JSON.stringify(snapshot) });
+    forceNextWrite = false;
+    setSyncedAt(snapshot.updatedAt);
+  }
+
+  /* Sorba állított művelet a megosztott tárral; a hibája látszik a felületen, a siker törli a jelzést. */
+  function enqueue(task) {
+    writeQueue = writeQueue.then(async () => {
+      try {
+        await task();
+        setSyncFailed(false);
+      } catch {
+        setSyncFailed(true);
+      }
+    });
     return writeQueue;
+  }
+
+  /* Egyeztetés ütemezése módosítás után. Több gyors módosítás egyetlen írássá olvad össze.
+     Ha az első beolvasás még nem sikerült, előbb azt pótoljuk, hogy ne írjunk vakon a megosztott hétre. */
+  function scheduleSync() {
+    if (!sharedDb || flushScheduled) return writeQueue;
+    flushScheduled = true;
+    return enqueue(() => {
+      flushScheduled = false;
+      if (!firstSyncDone) return reconcile();
+      return hasUnsyncedChanges() ? writeRemote() : undefined;
+    });
   }
 
   // ---------- nyilvános műveletek ----------
 
-  /* Az állapot egyetlen módosítási pontja. A `change` függvény helyben módosítja az állapotot. */
-  function update(change) {
+  /* Az állapot egyetlen módosítási pontja. A `change` függvény helyben módosítja az állapotot.
+     `replacesWeek`: a felhasználó új hetet kért, ez a hét elsőbbséget élvez egy másik eszköz hetével szemben. */
+  function update(change, { replacesWeek = false } = {}) {
     change(state);
     state.updatedAt = Date.now();
+    if (replacesWeek) forceNextWrite = true;
     sync.replacedByRemote = false;
     writeLocal();
     notify("update");
-    return queueRemoteWrite();
+    return scheduleSync();
   }
 
-  /* Indulás: böngészős mentés, majd a megosztott tár, ha van és újabb. */
+  /* Indulás: böngészős mentés azonnal, a megosztott tár akkor, amikor a futtatókörnyezet válaszol. */
   async function boot() {
     const local = readLocal();
     if (local) {
       state = local;
-      startedFromDefault = false;
       notify("boot");
     }
     sharedDb = await Capabilities.get("db");
     if (!sharedDb) return;
-    await refresh();
-    if (state.updatedAt > lastSeenRemoteAt) await queueRemoteWrite();
+    await enqueue(reconcile);
   }
 
-  /* A megosztott állapot újraolvasása (induláskor és amikor az oldal újra előtérbe kerül). */
-  async function refresh() {
-    if (!sharedDb) return;
-    try {
-      const remote = await readRemote();
-      const untouchedDefault = startedFromDefault && state.updatedAt === 0;
-      if (remote && (remote.updatedAt > state.updatedAt || untouchedDefault)) {
-        startedFromDefault = false;
-        adoptRemote(remote);
-        notify("remote");
-      } else if (remote) {
-        lastSeenRemoteAt = Math.max(lastSeenRemoteAt, remote.updatedAt);
-      }
-    } catch {
-      sync.failed = true;
-      notify("sync");
-    }
+  /* Újraegyeztetés, amikor az oldal újra előtérbe kerül. Egy korábbi sikertelen írást is pótol. */
+  function refresh() {
+    if (!sharedDb) return writeQueue;
+    return enqueue(reconcile);
   }
 
   return { boot, get, refresh, subscribe, syncStatus, update };
@@ -1756,22 +1841,19 @@ const Store = (() => {
 
 /* A kosártöltés nyoma eszközönként: a Kifli-kosár a néző saját fiókjához tartozik, nem a családi állapothoz. */
 const CartMarker = {
-  weekId(week) {
-    return week.sample ? "sample" : String(week.createdAt);
-  },
   read(week) {
     try {
       const marker = JSON.parse(localStorage.getItem(LOCAL_CART_KEY) || "null");
-      return marker && marker.week === this.weekId(week) && Number.isFinite(marker.at) ? marker : null;
+      return marker && marker.week === week.id && Number.isFinite(marker.at) ? marker : null;
     } catch {
       return null;
     }
   },
   write(week) {
     try {
-      localStorage.setItem(LOCAL_CART_KEY, JSON.stringify({ week: this.weekId(week), at: Date.now() }));
+      localStorage.setItem(LOCAL_CART_KEY, JSON.stringify({ week: week.id, at: Date.now() }));
     } catch {
-      // Tároló nélkül a duplázás elleni figyelmeztetés csak az oldal újratöltéséig él (lásd Ui.cartFilledAt).
+      // Tároló nélkül a figyelmeztetés az oldal újratöltéséig él (Ui.filledWeekId).
     }
   },
 };
@@ -1958,6 +2040,7 @@ const Ui = {
   pricing: false,
   nutritionLoading: false,
   nutritionFailed: false,
+  nutritionAttempted: "",
   confirmRefill: false,
   filledWeekId: null,
   weekStatus: "",
@@ -1987,7 +2070,7 @@ const Views = (() => {
     if (!meal.nutrition) {
       return Ui.nutritionLoading
         ? h("p", { class: "tag none" }, "Tápérték számítása…")
-        : h("p", { class: "tag none" }, h("button", { class: "btn small quiet", type: "button", onclick: Actions.ensureNutrition }, "Tápérték kiszámítása"));
+        : h("p", { class: "tag none" }, h("button", { class: "btn small quiet", type: "button", onclick: () => Actions.ensureNutrition({ manual: true }) }, "Tápérték kiszámítása"));
     }
     const cells = [
       ["kalória", meal.nutrition.kcal + " kcal"],
@@ -2156,7 +2239,7 @@ const Views = (() => {
     const text = status.failed
       ? "A megosztás most nem működik: a változások csak ezen az eszközön vannak meg."
       : status.replacedByRemote
-        ? "Közben másik eszközön új hét készült, ezért azt töltöttem be."
+        ? "A családi állapot közben másik eszközön megváltozott, ezért azt töltöttem be. Az itt végzett utolsó módosítás nem került mentésre."
         : "";
     byId("sync").hidden = !text;
     byId("sync").textContent = text;
@@ -2201,7 +2284,10 @@ const Views = (() => {
      hogy a félig beírt, még nem mentett szöveget ne írja felül egy újrarajzolás. */
   function fillSettingsForm() {
     const settings = Store.get().settings;
-    for (const [key, id] of Object.entries(SETTINGS_FIELDS)) byId(id).value = settings[key];
+    for (const [key, id] of Object.entries(SETTINGS_FIELDS)) {
+      const field = byId(id);
+      if (document.activeElement !== field) field.value = settings[key]; // amibe éppen ír, azt nem írjuk felül
+    }
   }
 
   function readSettingsForm() {
@@ -2346,6 +2432,7 @@ const Actions = (() => {
   }
 
   function setWeekStatus(text) {
+    Ui.kifliStatus = { text: "", link: "" }; // egy korábbi Kifli-üzenet ne térjen vissza a heti nézetben
     Ui.weekStatus = text;
     Views.renderStatus();
   }
@@ -2364,16 +2451,23 @@ const Actions = (() => {
 
   /* Új hét kérése. A választ ellenőrizzük; ha szabályt sért, egyszer újrakérjük a hibák felsorolásával. */
   async function requestWeek(state) {
-    let violations = [];
-    let week = null;
+    let best = null;
+    let lastProblems = [];
     for (let attempt = 0; attempt < GENERATION_ATTEMPTS; attempt += 1) {
-      const raw = await Llm.askJson(Prompts.week(state, violations));
-      week = Domain.parseWeek({ sample: false, createdAt: Date.now(), days: raw && raw.days });
-      violations = week ? Domain.weekViolations(week, state.rejectedNames) : ["A válasz nem 7 érvényes napot tartalmazott."];
-      if (week && !violations.length) break;
+      const raw = await Llm.askJson(Prompts.week(state, lastProblems));
+      const days = Array.isArray(raw) ? raw : raw && raw.days;
+      const week = Domain.parseWeek({ sample: false, createdAt: Date.now(), days });
+      if (!week) {
+        lastProblems = ["A válasz nem 7 érvényes napot tartalmazott."];
+        continue;
+      }
+      const violations = Domain.weekViolations(week, state.rejectedNames);
+      if (!best || violations.length < best.violations.length) best = { week, violations };
+      if (!violations.length) break;
+      lastProblems = violations;
     }
-    if (!week) throw new AppError(ERROR.BAD_ANSWER);
-    return { week, violations };
+    if (!best) throw new AppError(ERROR.BAD_ANSWER);
+    return best; // a legkevesebb szabályt sértő érvényes hét
   }
 
   function generateWeek() {
@@ -2382,11 +2476,14 @@ const Actions = (() => {
       try {
         const { week, violations } = await requestWeek(Store.get());
         Ui.confirmRefill = false;
-        Store.update((state) => {
-          state.week = week;
-          state.checkedItems = {};
-          state.prices = null;
-        });
+        Store.update(
+          (state) => {
+            state.week = week;
+            state.checkedItems = {};
+            state.prices = null;
+          },
+          { replacesWeek: true }
+        );
         setWeekStatus(
           violations.length ? `Az új hét elkészült, de nem teljesít minden szabályt (${violations.join("; ")}). Az érintett ételt a „Másikat kérek” gombbal cserélheted.` : ""
         );
@@ -2418,11 +2515,13 @@ const Actions = (() => {
       setWeekStatus("Keresek helyette másikat: " + week.days[dayIndex][slot].name);
       try {
         const meal = await requestSwap(state, dayIndex, slot);
-        if (Store.get().week !== week) return; // közben másik hét töltődött be
+        if (Store.get().week !== week) {
+          setWeekStatus(""); // közben másik hét töltődött be, a csere arra már nem érvényes
+          return;
+        }
         Store.update((current) => {
           current.week.days[dayIndex][slot] = meal;
-          current.week.sample = false;
-          if (!current.week.createdAt) current.week.createdAt = Date.now();
+          current.week.sample = false; // a hét azonosítója marad: ugyanaz a hét, egy cserével
         });
         setWeekStatus("");
         ensureNutrition();
@@ -2486,12 +2585,17 @@ const Actions = (() => {
     else apply();
   }
 
-  /* A hiányzó tápértékek pótlása egy kérésben. Ha közben a hét lecserélődött, az eredményt eldobjuk, és újra próbáljuk. */
-  async function ensureNutrition() {
+  /* A hiányzó tápértékek pótlása egy kérésben.
+     Magától (induláskor, új hét vagy csere után) hetente és hiányonként csak egyszer próbálkozik:
+     ha nem sikerül, a kártyákon megjelenő gombbal (`manual`) indítható újra. Így nem fut kérés kérés után a háttérben. */
+  async function ensureNutrition({ manual = false } = {}) {
     if (Ui.nutritionLoading) return;
     const week = Store.get().week;
     const missing = Domain.allMeals(week).filter((meal) => !meal.nutrition);
     if (!missing.length) return;
+    const attemptKey = week.id + ":" + missing.map((meal) => meal.name).join("|");
+    if (!manual && Ui.nutritionAttempted === attemptKey) return;
+    Ui.nutritionAttempted = attemptKey;
 
     Ui.nutritionLoading = true;
     Ui.nutritionFailed = false;
@@ -2501,13 +2605,10 @@ const Actions = (() => {
       const answer = Domain.firstArrayIn(await Llm.askJson(Prompts.nutrition(missing, Store.get().settings), "quick"));
       weekChanged = Store.get().week !== week;
       if (!weekChanged) {
-        Store.update(() => {
-          for (const entry of answer) {
-            const meal = entry && typeof entry === "object" ? missing[Number(entry.index)] : null;
-            const nutrition = Domain.parseNutrition(entry);
-            if (meal && nutrition) meal.nutrition = nutrition;
-          }
-        });
+        const filled = answer
+          .map((entry) => ({ meal: entry && Domain.isIndex(entry.index) ? missing[entry.index] : null, nutrition: Domain.parseNutrition(entry) }))
+          .filter((pair) => pair.meal && pair.nutrition);
+        if (filled.length) Store.update(() => filled.forEach((pair) => void (pair.meal.nutrition = pair.nutrition)));
         Ui.nutritionFailed = missing.some((meal) => !meal.nutrition);
       }
     } catch {
@@ -2517,7 +2618,8 @@ const Actions = (() => {
       Ui.nutritionLoading = false;
       Views.renderAll();
     }
-    if (weekChanged) ensureNutrition();
+    // Ha közben lecserélődött a hét vagy egy étel, az újakra külön kérés megy (a fenti kulcs miatt legfeljebb egyszer).
+    ensureNutrition();
   }
 
   // ---------- Kifli: árak ----------
@@ -2566,7 +2668,7 @@ const Actions = (() => {
   function previousCartFill(week) {
     const marker = CartMarker.read(week);
     if (marker) return marker.at;
-    return Ui.filledWeekId === CartMarker.weekId(week) ? Date.now() : null;
+    return Ui.filledWeekId === week.id ? Date.now() : null;
   }
 
   function fillCart() {
@@ -2596,7 +2698,7 @@ const Actions = (() => {
         return;
       }
       CartMarker.write(state.week);
-      Ui.filledWeekId = CartMarker.weekId(state.week);
+      Ui.filledWeekId = state.week.id;
       Ui.confirmRefill = false;
       // A kosárlink kényelmi extra: ha nem jön meg, a töltés attól még sikeres.
       const link = await Kifli.checkoutUrl().catch(() => "");

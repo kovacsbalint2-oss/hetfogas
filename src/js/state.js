@@ -1,12 +1,18 @@
 /* Állapotkezelő: az egyetlen hely, ahol az alkalmazás állapota él és változik.
-   Minden betöltött adat a Domain.parseState ellenőrzésén megy át. A mentés a böngészőbe azonnali,
-   a megosztott tárba sorba állítva történik, és a hibája látható a felületen. */
+
+   Mentés két helyre történik: a böngészőbe azonnal, a családdal megosztott tárba sorba állítva.
+   Az egyeztetés alapja a `syncedAt`: annak a megosztott állapotnak az időbélyege, amellyel ez az eszköz
+   utoljára szinkronban volt. Ha a megosztott állapot ennél újabb, azt valaki más írta azóta.
+   A helyi módosítások időbélyegéhez szándékosan nem hasonlítunk: egy koppintás a tár válasza előtt
+   különben "újabbá" tenné a helyi állapotot, és felülírná vele a család hetét. */
 
 const Store = (() => {
   let state = Domain.defaultState();
   let sharedDb = null;
-  let lastSeenRemoteAt = 0;
-  let startedFromDefault = true; // nincs saját mentés: bármilyen érvényes megosztott állapot jobb az alapnál
+  let syncedAt = readSyncedAt();
+  let firstSyncDone = false;
+  let forceNextWrite = false;
+  let flushScheduled = false;
   let writeQueue = Promise.resolve();
   const listeners = new Set();
   const sync = { failed: false, replacedByRemote: false };
@@ -27,11 +33,18 @@ const Store = (() => {
     for (const listener of listeners) listener(reason);
   }
 
+  function setSyncFailed(failed) {
+    if (sync.failed === failed) return;
+    sync.failed = failed;
+    notify("sync");
+  }
+
   // ---------- böngésző ----------
 
   function readLocal() {
     try {
-      return Domain.parseState(JSON.parse(localStorage.getItem(LOCAL_STATE_KEY) || "null"));
+      const raw = JSON.parse(localStorage.getItem(LOCAL_STATE_KEY) || "null");
+      return Domain.parseState(raw) || Domain.recoverState(raw);
     } catch {
       return null; // nincs tároló, vagy sérült a mentés: az alapállapottal indulunk
     }
@@ -45,8 +58,27 @@ const Store = (() => {
     }
   }
 
+  function readSyncedAt() {
+    try {
+      const value = Number(localStorage.getItem(LOCAL_SYNC_KEY));
+      return Number.isFinite(value) && value > 0 ? value : 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  function setSyncedAt(value) {
+    syncedAt = value;
+    try {
+      localStorage.setItem(LOCAL_SYNC_KEY, String(value));
+    } catch {
+      // Tároló nélkül az érték a munkamenet végéig a memóriában él.
+    }
+  }
+
   // ---------- megosztott tár ----------
 
+  /* A megosztott állapot ellenőrzött alakja, vagy null, ha nincs vagy nem érvényes. */
   async function readRemote() {
     const snapshot = await sharedDb.doc(SHARED_STATE_PATH).get();
     const data = snapshot && typeof snapshot.data === "function" ? snapshot.data() : snapshot && (snapshot.data || snapshot);
@@ -54,93 +86,109 @@ const Store = (() => {
     try {
       return Domain.parseState(JSON.parse(data.json));
     } catch {
-      return null; // sérült megosztott mentés: nem vesszük át
+      return null;
     }
   }
 
   function adoptRemote(remote) {
     state = remote;
-    lastSeenRemoteAt = remote.updatedAt;
+    forceNextWrite = false;
+    setSyncedAt(remote.updatedAt);
     writeLocal();
   }
 
-  /* Egy írás a megosztott tárba. Előtte újraolvasunk: ha közben más eszközön új hét készült,
-     azt vesszük át, és a saját módosításunkat eldobjuk, hogy ne írjuk felül a másik hetét. */
-  async function flushRemote() {
-    if (!sharedDb) return;
-    try {
-      const remote = await readRemote();
-      const remoteIsNewer = remote && remote.updatedAt > lastSeenRemoteAt;
-      if (remoteIsNewer && remote.week.createdAt !== state.week.createdAt) {
-        adoptRemote(remote);
-        sync.replacedByRemote = true;
-        sync.failed = false;
-        notify("remote");
-        return;
-      }
-      const snapshot = state;
-      await sharedDb.doc(SHARED_STATE_PATH).set({ json: JSON.stringify(snapshot) });
-      lastSeenRemoteAt = Math.max(lastSeenRemoteAt, snapshot.updatedAt);
-      if (sync.failed) {
-        sync.failed = false;
-        notify("sync");
-      }
-    } catch {
-      if (!sync.failed) {
-        sync.failed = true;
-        notify("sync");
-      }
-    }
+  function hasUnsyncedChanges() {
+    return state.updatedAt > syncedAt;
   }
 
-  function queueRemoteWrite() {
-    writeQueue = writeQueue.then(flushRemote);
+  /* Megosztott állapot beolvasása és döntés: átvesszük, vagy a sajátunkat írjuk ki.
+     Az első egyeztetésnél a megosztott állapot a mérvadó, ha ez az eszköz még sosem szinkronizált. */
+  async function reconcile() {
+    const remote = await readRemote();
+    const neverSynced = !firstSyncDone && syncedAt === 0;
+    firstSyncDone = true;
+    if (remote && (remote.updatedAt > syncedAt || neverSynced)) {
+      const hadLocalEdits = hasUnsyncedChanges();
+      adoptRemote(remote);
+      sync.replacedByRemote = hadLocalEdits;
+      notify("remote");
+      return;
+    }
+    if (hasUnsyncedChanges()) await writeRemote(remote);
+  }
+
+  /* Egy írás a megosztott tárba. Ha közben más eszközön másik hét készült, azt vesszük át,
+     kivéve ha itt a felhasználó éppen most kért új hetet: akkor az övé az érvényes. */
+  async function writeRemote(knownRemote) {
+    const remote = knownRemote === undefined ? await readRemote() : knownRemote;
+    const changedElsewhere = remote && remote.updatedAt > syncedAt;
+    if (changedElsewhere && remote.week.id !== state.week.id && !forceNextWrite) {
+      adoptRemote(remote);
+      sync.replacedByRemote = true;
+      notify("remote");
+      return;
+    }
+    const snapshot = state;
+    await sharedDb.doc(SHARED_STATE_PATH).set({ json: JSON.stringify(snapshot) });
+    forceNextWrite = false;
+    setSyncedAt(snapshot.updatedAt);
+  }
+
+  /* Sorba állított művelet a megosztott tárral; a hibája látszik a felületen, a siker törli a jelzést. */
+  function enqueue(task) {
+    writeQueue = writeQueue.then(async () => {
+      try {
+        await task();
+        setSyncFailed(false);
+      } catch {
+        setSyncFailed(true);
+      }
+    });
     return writeQueue;
+  }
+
+  /* Egyeztetés ütemezése módosítás után. Több gyors módosítás egyetlen írássá olvad össze.
+     Ha az első beolvasás még nem sikerült, előbb azt pótoljuk, hogy ne írjunk vakon a megosztott hétre. */
+  function scheduleSync() {
+    if (!sharedDb || flushScheduled) return writeQueue;
+    flushScheduled = true;
+    return enqueue(() => {
+      flushScheduled = false;
+      if (!firstSyncDone) return reconcile();
+      return hasUnsyncedChanges() ? writeRemote() : undefined;
+    });
   }
 
   // ---------- nyilvános műveletek ----------
 
-  /* Az állapot egyetlen módosítási pontja. A `change` függvény helyben módosítja az állapotot. */
-  function update(change) {
+  /* Az állapot egyetlen módosítási pontja. A `change` függvény helyben módosítja az állapotot.
+     `replacesWeek`: a felhasználó új hetet kért, ez a hét elsőbbséget élvez egy másik eszköz hetével szemben. */
+  function update(change, { replacesWeek = false } = {}) {
     change(state);
     state.updatedAt = Date.now();
+    if (replacesWeek) forceNextWrite = true;
     sync.replacedByRemote = false;
     writeLocal();
     notify("update");
-    return queueRemoteWrite();
+    return scheduleSync();
   }
 
-  /* Indulás: böngészős mentés, majd a megosztott tár, ha van és újabb. */
+  /* Indulás: böngészős mentés azonnal, a megosztott tár akkor, amikor a futtatókörnyezet válaszol. */
   async function boot() {
     const local = readLocal();
     if (local) {
       state = local;
-      startedFromDefault = false;
       notify("boot");
     }
     sharedDb = await Capabilities.get("db");
     if (!sharedDb) return;
-    await refresh();
-    if (state.updatedAt > lastSeenRemoteAt) await queueRemoteWrite();
+    await enqueue(reconcile);
   }
 
-  /* A megosztott állapot újraolvasása (induláskor és amikor az oldal újra előtérbe kerül). */
-  async function refresh() {
-    if (!sharedDb) return;
-    try {
-      const remote = await readRemote();
-      const untouchedDefault = startedFromDefault && state.updatedAt === 0;
-      if (remote && (remote.updatedAt > state.updatedAt || untouchedDefault)) {
-        startedFromDefault = false;
-        adoptRemote(remote);
-        notify("remote");
-      } else if (remote) {
-        lastSeenRemoteAt = Math.max(lastSeenRemoteAt, remote.updatedAt);
-      }
-    } catch {
-      sync.failed = true;
-      notify("sync");
-    }
+  /* Újraegyeztetés, amikor az oldal újra előtérbe kerül. Egy korábbi sikertelen írást is pótol. */
+  function refresh() {
+    if (!sharedDb) return writeQueue;
+    return enqueue(reconcile);
   }
 
   return { boot, get, refresh, subscribe, syncStatus, update };
@@ -148,22 +196,19 @@ const Store = (() => {
 
 /* A kosártöltés nyoma eszközönként: a Kifli-kosár a néző saját fiókjához tartozik, nem a családi állapothoz. */
 const CartMarker = {
-  weekId(week) {
-    return week.sample ? "sample" : String(week.createdAt);
-  },
   read(week) {
     try {
       const marker = JSON.parse(localStorage.getItem(LOCAL_CART_KEY) || "null");
-      return marker && marker.week === this.weekId(week) && Number.isFinite(marker.at) ? marker : null;
+      return marker && marker.week === week.id && Number.isFinite(marker.at) ? marker : null;
     } catch {
       return null;
     }
   },
   write(week) {
     try {
-      localStorage.setItem(LOCAL_CART_KEY, JSON.stringify({ week: this.weekId(week), at: Date.now() }));
+      localStorage.setItem(LOCAL_CART_KEY, JSON.stringify({ week: week.id, at: Date.now() }));
     } catch {
-      // Tároló nélkül a duplázás elleni figyelmeztetés csak az oldal újratöltéséig él (lásd Ui.cartFilledAt).
+      // Tároló nélkül a figyelmeztetés az oldal újratöltéséig él (Ui.filledWeekId).
     }
   },
 };

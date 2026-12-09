@@ -7,6 +7,7 @@ const Ui = {
   pricing: false,
   nutritionLoading: false,
   nutritionFailed: false,
+  nutritionAttempted: "",
   confirmRefill: false,
   filledWeekId: null,
   weekStatus: "",
@@ -36,7 +37,7 @@ const Views = (() => {
     if (!meal.nutrition) {
       return Ui.nutritionLoading
         ? h("p", { class: "tag none" }, "Tápérték számítása…")
-        : h("p", { class: "tag none" }, h("button", { class: "btn small quiet", type: "button", onclick: Actions.ensureNutrition }, "Tápérték kiszámítása"));
+        : h("p", { class: "tag none" }, h("button", { class: "btn small quiet", type: "button", onclick: () => Actions.ensureNutrition({ manual: true }) }, "Tápérték kiszámítása"));
     }
     const cells = [
       ["kalória", meal.nutrition.kcal + " kcal"],
@@ -205,7 +206,7 @@ const Views = (() => {
     const text = status.failed
       ? "A megosztás most nem működik: a változások csak ezen az eszközön vannak meg."
       : status.replacedByRemote
-        ? "Közben másik eszközön új hét készült, ezért azt töltöttem be."
+        ? "A családi állapot közben másik eszközön megváltozott, ezért azt töltöttem be. Az itt végzett utolsó módosítás nem került mentésre."
         : "";
     byId("sync").hidden = !text;
     byId("sync").textContent = text;
@@ -250,7 +251,10 @@ const Views = (() => {
      hogy a félig beírt, még nem mentett szöveget ne írja felül egy újrarajzolás. */
   function fillSettingsForm() {
     const settings = Store.get().settings;
-    for (const [key, id] of Object.entries(SETTINGS_FIELDS)) byId(id).value = settings[key];
+    for (const [key, id] of Object.entries(SETTINGS_FIELDS)) {
+      const field = byId(id);
+      if (document.activeElement !== field) field.value = settings[key]; // amibe éppen ír, azt nem írjuk felül
+    }
   }
 
   function readSettingsForm() {

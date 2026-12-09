@@ -39,6 +39,7 @@ const SLOTS = ["breakfast", "dinner"];
 const SLOT_LABEL = { breakfast: "Reggeli", dinner: "Vacsora" };
 const DAY_NAMES = ["Hétfő", "Kedd", "Szerda", "Csütörtök", "Péntek", "Szombat", "Vasárnap"];
 const DAYS_IN_WEEK = 7;
+const SAMPLE_WEEK_ID = "sample";
 
 const FEEDBACK = { LIKED: "ok", REJECTED: "no" };
 
@@ -84,4 +85,5 @@ const REJECTED_NAMES_IN_PROMPT = 40;
 const STATE_VERSION = 2;
 const LOCAL_STATE_KEY = "menu-state";
 const LOCAL_CART_KEY = "hetfogas-carted";
+const LOCAL_SYNC_KEY = "hetfogas-synced-at";
 const SHARED_STATE_PATH = "app/state";

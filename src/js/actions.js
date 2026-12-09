@@ -17,6 +17,7 @@ const Actions = (() => {
   }
 
   function setWeekStatus(text) {
+    Ui.kifliStatus = { text: "", link: "" }; // egy korábbi Kifli-üzenet ne térjen vissza a heti nézetben
     Ui.weekStatus = text;
     Views.renderStatus();
   }
@@ -35,16 +36,23 @@ const Actions = (() => {
 
   /* Új hét kérése. A választ ellenőrizzük; ha szabályt sért, egyszer újrakérjük a hibák felsorolásával. */
   async function requestWeek(state) {
-    let violations = [];
-    let week = null;
+    let best = null;
+    let lastProblems = [];
     for (let attempt = 0; attempt < GENERATION_ATTEMPTS; attempt += 1) {
-      const raw = await Llm.askJson(Prompts.week(state, violations));
-      week = Domain.parseWeek({ sample: false, createdAt: Date.now(), days: raw && raw.days });
-      violations = week ? Domain.weekViolations(week, state.rejectedNames) : ["A válasz nem 7 érvényes napot tartalmazott."];
-      if (week && !violations.length) break;
+      const raw = await Llm.askJson(Prompts.week(state, lastProblems));
+      const days = Array.isArray(raw) ? raw : raw && raw.days;
+      const week = Domain.parseWeek({ sample: false, createdAt: Date.now(), days });
+      if (!week) {
+        lastProblems = ["A válasz nem 7 érvényes napot tartalmazott."];
+        continue;
+      }
+      const violations = Domain.weekViolations(week, state.rejectedNames);
+      if (!best || violations.length < best.violations.length) best = { week, violations };
+      if (!violations.length) break;
+      lastProblems = violations;
     }
-    if (!week) throw new AppError(ERROR.BAD_ANSWER);
-    return { week, violations };
+    if (!best) throw new AppError(ERROR.BAD_ANSWER);
+    return best; // a legkevesebb szabályt sértő érvényes hét
   }
 
   function generateWeek() {
@@ -53,11 +61,14 @@ const Actions = (() => {
       try {
         const { week, violations } = await requestWeek(Store.get());
         Ui.confirmRefill = false;
-        Store.update((state) => {
-          state.week = week;
-          state.checkedItems = {};
-          state.prices = null;
-        });
+        Store.update(
+          (state) => {
+            state.week = week;
+            state.checkedItems = {};
+            state.prices = null;
+          },
+          { replacesWeek: true }
+        );
         setWeekStatus(
           violations.length ? `Az új hét elkészült, de nem teljesít minden szabályt (${violations.join("; ")}). Az érintett ételt a „Másikat kérek” gombbal cserélheted.` : ""
         );
@@ -89,11 +100,13 @@ const Actions = (() => {
       setWeekStatus("Keresek helyette másikat: " + week.days[dayIndex][slot].name);
       try {
         const meal = await requestSwap(state, dayIndex, slot);
-        if (Store.get().week !== week) return; // közben másik hét töltődött be
+        if (Store.get().week !== week) {
+          setWeekStatus(""); // közben másik hét töltődött be, a csere arra már nem érvényes
+          return;
+        }
         Store.update((current) => {
           current.week.days[dayIndex][slot] = meal;
-          current.week.sample = false;
-          if (!current.week.createdAt) current.week.createdAt = Date.now();
+          current.week.sample = false; // a hét azonosítója marad: ugyanaz a hét, egy cserével
         });
         setWeekStatus("");
         ensureNutrition();
@@ -157,12 +170,17 @@ const Actions = (() => {
     else apply();
   }
 
-  /* A hiányzó tápértékek pótlása egy kérésben. Ha közben a hét lecserélődött, az eredményt eldobjuk, és újra próbáljuk. */
-  async function ensureNutrition() {
+  /* A hiányzó tápértékek pótlása egy kérésben.
+     Magától (induláskor, új hét vagy csere után) hetente és hiányonként csak egyszer próbálkozik:
+     ha nem sikerül, a kártyákon megjelenő gombbal (`manual`) indítható újra. Így nem fut kérés kérés után a háttérben. */
+  async function ensureNutrition({ manual = false } = {}) {
     if (Ui.nutritionLoading) return;
     const week = Store.get().week;
     const missing = Domain.allMeals(week).filter((meal) => !meal.nutrition);
     if (!missing.length) return;
+    const attemptKey = week.id + ":" + missing.map((meal) => meal.name).join("|");
+    if (!manual && Ui.nutritionAttempted === attemptKey) return;
+    Ui.nutritionAttempted = attemptKey;
 
     Ui.nutritionLoading = true;
     Ui.nutritionFailed = false;
@@ -172,13 +190,10 @@ const Actions = (() => {
       const answer = Domain.firstArrayIn(await Llm.askJson(Prompts.nutrition(missing, Store.get().settings), "quick"));
       weekChanged = Store.get().week !== week;
       if (!weekChanged) {
-        Store.update(() => {
-          for (const entry of answer) {
-            const meal = entry && typeof entry === "object" ? missing[Number(entry.index)] : null;
-            const nutrition = Domain.parseNutrition(entry);
-            if (meal && nutrition) meal.nutrition = nutrition;
-          }
-        });
+        const filled = answer
+          .map((entry) => ({ meal: entry && Domain.isIndex(entry.index) ? missing[entry.index] : null, nutrition: Domain.parseNutrition(entry) }))
+          .filter((pair) => pair.meal && pair.nutrition);
+        if (filled.length) Store.update(() => filled.forEach((pair) => void (pair.meal.nutrition = pair.nutrition)));
         Ui.nutritionFailed = missing.some((meal) => !meal.nutrition);
       }
     } catch {
@@ -188,7 +203,8 @@ const Actions = (() => {
       Ui.nutritionLoading = false;
       Views.renderAll();
     }
-    if (weekChanged) ensureNutrition();
+    // Ha közben lecserélődött a hét vagy egy étel, az újakra külön kérés megy (a fenti kulcs miatt legfeljebb egyszer).
+    ensureNutrition();
   }
 
   // ---------- Kifli: árak ----------
@@ -237,7 +253,7 @@ const Actions = (() => {
   function previousCartFill(week) {
     const marker = CartMarker.read(week);
     if (marker) return marker.at;
-    return Ui.filledWeekId === CartMarker.weekId(week) ? Date.now() : null;
+    return Ui.filledWeekId === week.id ? Date.now() : null;
   }
 
   function fillCart() {
@@ -267,7 +283,7 @@ const Actions = (() => {
         return;
       }
       CartMarker.write(state.week);
-      Ui.filledWeekId = CartMarker.weekId(state.week);
+      Ui.filledWeekId = state.week.id;
       Ui.confirmRefill = false;
       // A kosárlink kényelmi extra: ha nem jön meg, a töltés attól még sikeres.
       const link = await Kifli.checkoutUrl().catch(() => "");

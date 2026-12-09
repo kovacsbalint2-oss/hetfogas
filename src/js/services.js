@@ -49,8 +49,9 @@ const Llm = {
     if (!sampler) throw new AppError(ERROR.NO_LLM);
     try {
       return await sampler.json(prompt, { modelTier, cache: false });
-    } catch (error) {
-      throw toAppError(error, ERROR.LLM_FAILED);
+    } catch {
+      // A modell hibakódjai nem a Kifliről szólnak: egyetlen saját kódra fordítjuk őket.
+      throw new AppError(ERROR.LLM_FAILED);
     }
   },
 };
@@ -107,6 +108,8 @@ function describeError(error, { cartWrite = false } = {}) {
   switch (code) {
     case ERROR.NO_LLM:
       return "Ehhez Claude kell, de ebben a nézetben nem érhető el. Nyisd meg az oldalt a Claude-ban bejelentkezve.";
+    case ERROR.LLM_FAILED:
+      return "Claude most nem válaszolt. Próbáld újra egy perc múlva.";
     case ERROR.BAD_ANSWER:
       return "Claude válasza nem volt használható. Próbáld újra.";
     case ERROR.NO_RESULTS:

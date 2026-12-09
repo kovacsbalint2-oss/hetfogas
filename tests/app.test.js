@@ -121,6 +121,53 @@ test("kosár: sikertelen írás után nincs újrapróbálás, és a hibaüzenet 
   app.close();
 });
 
+test("kosár: csere és árfrissítés után is megerősítést kér a mintahéten", async () => {
+  const candidate = clone(Domain.defaultState().week.days[0].dinner);
+  const kifli = fakeKifli();
+  const sample = fakeSample({ swap: () => ({ ...candidate, name: "Csereétel" }) });
+  const app = await startApp({ capabilities: { sample, mcp: kifli } });
+  app.byId("price").click();
+  await until(() => !app.byId("cart").hidden && !app.byId("cart").disabled, "kosár gomb");
+  app.byId("cart").click();
+  await until(() => kifli.calls.cart.length === 1, "első töltés");
+
+  app.button(app.meals()[0], "Másikat kérek").click();
+  await until(() => app.meals()[0].querySelector("h3").textContent === "Csereétel", "csere");
+  app.byId("price").click();
+  await until(() => !app.byId("cart").disabled && app.byId("cart").textContent === "Újra a kosárba teszem", "frissített árak");
+  app.byId("cart").click();
+  await until(() => /duplán/.test(app.byId("kstatus").textContent), "figyelmeztetés");
+  assert.equal(kifli.calls.cart.length, 1);
+  app.close();
+});
+
+test("tápérték: üres válasz után nem ír a megosztott tárba, és magától nem kérdez újra", async () => {
+  const state = Domain.defaultState();
+  state.updatedAt = 5;
+  state.week = { ...state.week, id: "5", sample: false, createdAt: 5 };
+  state.week.days[0].breakfast.nutrition = null;
+  const db = fakeDb({ initial: clone(state) });
+  const sample = fakeSample({ nutrition: () => [] });
+  const app = await startApp({ capabilities: { db, sample }, localState: clone(state), localSyncedAt: 5 });
+  await until(() => sample.prompts.length === 1, "egy kérés");
+  for (let round = 0; round < 3; round += 1) await app.app.Store.refresh();
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.equal(sample.prompts.length, 1, "nincs ismételt kérés");
+  assert.equal(db.store.writes, 0, "nincs üres írás");
+  assert.ok(app.button(app.meals()[0], "Tápérték kiszámítása"), "kézzel újraindítható");
+  app.close();
+});
+
+test("generálás: ha az újrakérés érvénytelen, az első érvényes hét megmarad", async () => {
+  const flawed = generatedDays((meal, slot) => (slot === "dinner" ? { ...meal, category: CATEGORY.PROCESSED } : meal));
+  const sample = fakeSample({ week: (prompt, callNumber) => (callNumber === 1 ? { days: flawed } : { days: "hiba" }) });
+  const app = await startApp({ capabilities: { sample } });
+  app.byId("gen").click();
+  await until(() => /nem teljesít minden szabályt/.test(app.byId("status").textContent), "figyelmeztetés");
+  assert.ok(app.meals()[0].querySelector("h3").textContent.startsWith("Új "));
+  app.close();
+});
+
 test("elavult árak: visszajelzés után a kártyák jelzik, és a kosár nem tölthető", async () => {
   const kifli = fakeKifli();
   const app = await startApp({ capabilities: { sample: fakeSample(), mcp: kifli } });
@@ -175,7 +222,7 @@ test("generálás: ha másodszorra is szabályt sért, elfogadja, de kiírja a h
 });
 
 test("generálás: érvénytelen válasz nem írja felül a hetet", async () => {
-  const broken = generatedDays((meal) => ({ ...meal, ingredients: [{ name: "kolbász", quantity: -70, unit: "g" }] }));
+  const broken = generatedDays((meal) => ({ ...meal, name: "" }));
   const app = await startApp({ capabilities: { sample: fakeSample({ week: () => ({ days: broken }) }) } });
   const firstName = app.meals()[0].querySelector("h3").textContent;
   app.byId("gen").click();
@@ -246,7 +293,7 @@ test("mentés: sérült böngészős mentéssel is elindul a mintahéttel", asyn
   }
 });
 
-test("megosztás: az újabb megosztott állapotot átveszi, a régebbit felülírja a sajátjával", async () => {
+test("megosztás: az újabb megosztott állapotot átveszi, a saját módosítást kiírja", async () => {
   const remote = Domain.defaultState();
   remote.updatedAt = 500;
   remote.week.sample = false;
@@ -279,20 +326,108 @@ test("megosztás: új eszközön a korábbi formátumú megosztott mentést is b
   app.close();
 });
 
+test("megosztás: a tár késői válasza előtti koppintás nem írja felül a család hetét", async () => {
+  const family = Domain.defaultState();
+  family.updatedAt = 500;
+  family.week = { ...family.week, id: "400", sample: false, createdAt: 400 };
+  family.week.days[0].breakfast.name = "A család reggelije";
+  const db = fakeDb({ initial: clone(family) });
+  const app = await startApp({ capabilities: { db }, capabilityDelayMs: { db: 150 } });
+
+  app.button(app.meals()[0], "Bevált").click(); // a tár még nem válaszolt
+  await until(() => app.meals()[0].querySelector("h3").textContent === "A család reggelije", "a család hete betöltődik");
+  await app.app.Store.refresh();
+  assert.equal(JSON.parse(db.store.json).week.days[0].breakfast.name, "A család reggelije");
+  assert.equal(db.store.writes, 0, "a mintahét nem került a megosztott tárba");
+  app.close();
+});
+
+test("megosztás: felhasználói művelet nélkül (tápérték pótlása) sem írja felül a család hetét", async () => {
+  const stale = Domain.defaultState();
+  stale.updatedAt = 100;
+  stale.week = { ...stale.week, id: "90", sample: false, createdAt: 90 };
+  stale.week.days[0].breakfast.name = "Régi helyi reggeli";
+  stale.week.days[0].breakfast.nutrition = null;
+  const family = Domain.defaultState();
+  family.updatedAt = 500;
+  family.week = { ...family.week, id: "400", sample: false, createdAt: 400 };
+  family.week.days[0].breakfast.name = "A család reggelije";
+  const db = fakeDb({ initial: clone(family) });
+  const app = await startApp({ capabilities: { db, sample: fakeSample() }, capabilityDelayMs: { db: 150 }, localState: clone(stale), localSyncedAt: 100 });
+  await until(() => app.meals()[0].querySelector("h3").textContent === "A család reggelije", "a család hete betöltődik");
+  await app.app.Store.refresh();
+  assert.equal(JSON.parse(db.store.json).week.id, "400");
+  assert.equal(db.store.writes, 0);
+  app.close();
+});
+
+test("megosztás: frissítés után a régi formátumú megosztott mentés győz a régi helyi mentés felett", async () => {
+  const week = Domain.defaultState().week;
+  const oldMeal = (meal, name) => ({ name, min: meal.minutes, cat: meal.category, why: meal.why, kid: meal.kidNote, ing: meal.ingredients.map((item) => ({ n: item.name, q: item.quantity, u: item.unit })), nut: { kcal: 400, p: 20, c: 40, f: 10, r: 5 }, steps: meal.steps, fb: null });
+  const oldState = (label) => ({
+    settings: { adults: 2, kids: "2, 5", ban: "", tools: "sütő", pantry: "só", budget: 30000 },
+    week: { sample: false, days: week.days.map((day) => ({ b: oldMeal(day.breakfast, label + " " + day.breakfast.name), d: oldMeal(day.dinner, day.dinner.name) })) },
+    banned: [],
+    liked: [],
+    done: {},
+    kifli: null,
+  });
+  const db = fakeDb({ initial: oldState("Megosztott") });
+  const app = await startApp({ capabilities: { db }, localState: oldState("Helyi") });
+  await until(() => app.meals()[0].querySelector("h3").textContent.startsWith("Megosztott "), "a megosztott hét betöltődik");
+  assert.equal(app.meals()[0].querySelector(".nut dd").textContent, "400 kcal", "a régi mezőnevek végig betöltődnek");
+
+  app.button(app.meals()[0], "Bevált").click();
+  await until(() => db.store.writes === 1, "írás");
+  assert.ok(JSON.parse(db.store.json).week.days[0].breakfast.name.startsWith("Megosztott "));
+  app.close();
+});
+
+test("megosztás: a most kért új hét elsőbbséget élvez egy másik eszköz korábbi hetével szemben", async () => {
+  const db = fakeDb();
+  const app = await startApp({ capabilities: { db, sample: fakeSample({ week: () => ({ days: generatedDays() }) }) } });
+  const other = Domain.defaultState();
+  other.updatedAt = Date.now() + 60000;
+  other.week = { ...other.week, id: "999", sample: false, createdAt: 999 };
+  db.store.json = JSON.stringify(other);
+
+  app.byId("gen").click();
+  await until(() => db.store.writes >= 1, "az új hét kiírása");
+  assert.ok(JSON.parse(db.store.json).week.days[0].breakfast.name.startsWith("Új "));
+  app.close();
+});
+
+test("megosztás: a sikertelen írás jelzése eltűnik, amikor a mentés újra sikerül", async () => {
+  const db = fakeDb();
+  const originalDoc = db.doc;
+  let failing = true;
+  db.doc = () => {
+    const doc = originalDoc();
+    return { get: doc.get, set: (value) => (failing ? Promise.reject(new Error("nem megy")) : doc.set(value)) };
+  };
+  const app = await startApp({ capabilities: { db } });
+  app.button(app.meals()[0], "Bevált").click();
+  await until(() => !app.byId("sync").hidden, "hiba látszik");
+  failing = false;
+  await app.app.Store.refresh();
+  assert.equal(app.byId("sync").hidden, true);
+  assert.equal(db.store.writes, 1, "az elmaradt írás pótolva");
+  app.close();
+});
+
 test("megosztás: ha közben másik eszközön új hét készült, nem írja felül", async () => {
   const db = fakeDb();
   const app = await startApp({ capabilities: { db } });
   const other = Domain.defaultState();
   other.updatedAt = Date.now() + 60000;
-  other.week.sample = false;
-  other.week.createdAt = 999;
+  other.week = { ...other.week, id: "999", sample: false, createdAt: 999 };
   other.week.days[0].breakfast.name = "A másik eszköz hete";
   db.store.json = JSON.stringify(other);
 
   app.button(app.meals()[0], "Bevált").click();
   await until(() => app.meals()[0].querySelector("h3").textContent === "A másik eszköz hete", "a másik hét betöltése");
   assert.equal(JSON.parse(db.store.json).week.createdAt, 999, "a megosztott hét érintetlen");
-  assert.match(app.byId("sync").textContent, /másik eszközön új hét készült/);
+  assert.match(app.byId("sync").textContent, /másik eszközön megváltozott/);
   app.close();
 });
 

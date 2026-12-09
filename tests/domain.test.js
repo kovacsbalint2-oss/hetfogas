@@ -69,11 +69,19 @@ test("heti szabályok: a sértések névvel jelennek meg", () => {
 test("étel ellenőrzése: hibás adatból nem lesz étel", () => {
   assert.equal(Domain.parseMeal(null), null);
   assert.equal(Domain.parseMeal(meal({ name: undefined })), null, "név nélkül");
-  assert.equal(Domain.parseMeal(meal({ minutes: 0 })), null);
-  assert.equal(Domain.parseMeal(meal({ minutes: 100000 })), null);
+  assert.equal(Domain.parseMeal(meal({ name: "   " })), null);
   assert.equal(Domain.parseMeal(meal({ ingredients: [] })), null);
-  assert.equal(Domain.parseMeal(meal({ ingredients: [{ name: "kolbász", quantity: -5, unit: "g" }] })), null, "negatív mennyiség");
+  assert.equal(Domain.parseMeal(meal({ ingredients: [{ quantity: 5, unit: "g" }] })), null, "név nélküli hozzávalóból nem lesz étel");
   assert.equal(Domain.parseMeal(meal({ ingredients: "nem tömb" })), null);
+});
+
+test("étel ellenőrzése: a modell pontatlan számait megengedően olvassa, irreális értéket nem enged át", () => {
+  assert.equal(Domain.parseMeal(meal({ minutes: "15 perc" })).minutes, 15);
+  assert.equal(Domain.parseMeal(meal({ minutes: "kb. húsz" })).minutes, MAX_MINUTES, "értelmezhetetlen idő helyett a határ");
+  assert.equal(Domain.parseMeal(meal({ minutes: 100000 })).minutes, MAX_MINUTES);
+  const loose = Domain.parseMeal(meal({ ingredients: [{ name: "tojás", quantity: "2 db", unit: "db" }, { name: "liszt", quantity: "1,5", unit: "kg" }, { name: "só", quantity: "ízlés szerint", unit: "" }, { name: "kolbász", quantity: -70, unit: "g" }, { name: "bors", quantity: 0 }] }));
+  assert.deepEqual(plain(loose.ingredients.map((item) => [item.name, item.quantity, item.unit])), [["tojás", 2, "db"], ["liszt", 1.5, "kg"], ["só", 1, "db"], ["kolbász", 1, "g"], ["bors", 1, "db"]]);
+  assert.equal(Domain.parseMeal(meal({ ingredients: [{ name: "x", quantity: 1, unit: "evőkanálnyi nagy adag" }] })).ingredients[0].unit, "evőkanálnyi");
 });
 
 test("étel ellenőrzése: normalizálás és ismeretlen értékek", () => {
@@ -116,11 +124,29 @@ test("állapot ellenőrzése: sérült mentésből null, régi mentésből érv�
   assert.equal(state.settings.pantry, DEFAULT_SETTINGS.pantry, "hibás mező helyett alapérték");
   assert.equal(state.settings.budget, DEFAULT_SETTINGS.budget);
   assert.equal(state.week.createdAt, 123);
+  assert.equal(state.week.id, "123", "a hét azonosítója a keletkezés idejéből");
   assert.deepEqual(state.rejectedNames, ["Rossz étel", "7"]);
   assert.deepEqual(state.likedNames, []);
   assert.deepEqual(state.checkedItems, { "tojás|db": true });
   assert.deepEqual(Object.keys(state.prices.map), ["tojás|db"]);
   assert.equal(state.prices.map["tojás|db"].fraction, 2.1);
+});
+
+test("állapot mentése sérült hétből: a beállítások és a visszajelzések megmaradnak", () => {
+  const raw = { settings: { adults: 4, budget: 1000 }, week: { days: [1, 2] }, banned: ["Rossz"], liked: ["Jó"] };
+  assert.equal(Domain.parseState(raw), null, "megosztott állapotként nem fogadható el");
+  const recovered = plain(Domain.recoverState(raw));
+  assert.equal(recovered.settings.adults, 4);
+  assert.deepEqual(recovered.rejectedNames, ["Rossz"]);
+  assert.equal(recovered.week.id, "sample");
+  assert.equal(Domain.recoverState("szöveg"), null);
+});
+
+test("hét azonosítója: a mintahét \"sample\", és megmarad, ha a mentésben szerepel", () => {
+  assert.equal(sampleWeek().id, "sample");
+  const week = sampleWeek();
+  week.sample = false;
+  assert.equal(Domain.parseWeek(JSON.parse(JSON.stringify(week))).id, "sample", "csere után is ugyanaz a hét");
 });
 
 test("beállítások: a 0 Ft keret érvényes, a hibás érték alapértékre áll", () => {
@@ -180,7 +206,7 @@ test("Kifli-keresés: a válasz alakjától függetlenül csak érvényes jelöl
 
 test("termékválasztás: csak a Kifli által visszaadott termék fogadható el", () => {
   const items = [{ key: "a|g", candidates: [{ id: 5, name: "A", amount: "1 kg", price: 990 }] }, { key: "b|g", candidates: [{ id: 8, name: "B", amount: "", price: 100 }] }];
-  const answer = [{ index: 0, productId: 5, packs: 500, fraction: 0.001 }, { index: 1, productId: 999, packs: 1, fraction: 1 }, { index: 7, productId: 5 }, null, "szöveg"];
+  const answer = [{ index: 0, productId: 5, packs: 500, fraction: 0.001 }, { index: 1, productId: 999, packs: 1, fraction: 1 }, { index: 7, productId: 5 }, { index: null, productId: 5 }, null, "szöveg"];
   const map = plain(Domain.parseProductChoices(answer, items));
   assert.deepEqual(Object.keys(map), ["a|g"], "ismeretlen termék és index kimarad");
   assert.equal(map["a|g"].packs, MAX_PACKS, "a csomagszám felső határa");

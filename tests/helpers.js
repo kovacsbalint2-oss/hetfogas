@@ -113,7 +113,7 @@ function fakeDb({ initial = null, failWrites = false } = {}) {
 }
 
 /* Az alkalmazás indítása. `capabilities`: név → utánzat; ha null, nincs window.claude (sima böngésző). */
-async function startApp({ capabilities = null, localState, localRaw } = {}) {
+async function startApp({ capabilities = null, capabilityDelayMs = {}, localState, localRaw, localSyncedAt } = {}) {
   const errors = [];
   const dom = new JSDOM(APP_HTML, {
     url: "https://hetfogas.test/",
@@ -131,7 +131,15 @@ async function startApp({ capabilities = null, localState, localRaw } = {}) {
       window.addEventListener("unhandledrejection", (event) => errors.push("unhandled: " + (event.reason && event.reason.message)));
       if (localState) window.localStorage.setItem("menu-state", JSON.stringify(localState));
       if (localRaw !== undefined) window.localStorage.setItem("menu-state", localRaw);
-      if (capabilities) window.claude = { use: async (name) => capabilities[name] || null };
+      if (localSyncedAt !== undefined) window.localStorage.setItem("hetfogas-synced-at", String(localSyncedAt));
+      if (capabilities) {
+        window.claude = {
+          use: async (name) => {
+            if (capabilityDelayMs[name]) await new Promise((resolve) => setTimeout(resolve, capabilityDelayMs[name]));
+            return capabilities[name] || null;
+          },
+        };
+      }
     },
   });
   const { window } = dom;

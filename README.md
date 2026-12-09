@@ -52,10 +52,10 @@ Claude nélkül a mintahét, a hozzávalók, a rövid elkészítési lépések, 
 
 ## Fontos viselkedések
 
-- **Nem megbízható adat:** minden, ami a nyelvi modelltől, a Kiflitől, a böngészős mentésből vagy a megosztott tárból jön, a `Domain.parse*` függvényeken megy át. Ami nem érvényes, kimarad.
+- **Nem megbízható adat:** minden, ami a nyelvi modelltől, a Kiflitől, a böngészős mentésből vagy a megosztott tárból jön, a `Domain.parse*` függvényeken megy át. Ami nem érvényes, kimarad. A generált ételek pontatlan számait megengedően olvassa („15 perc", „ízlés szerint"), irreális értéket nem enged át.
 - **Generált hét:** a kód ellenőrzi a heti szabályokat, a visszautasított ételeket és az ismétlődést. Sértés esetén egyszer újrakéri a hetet a hibák felsorolásával; ha másodszorra is sért, elfogadja, és kiírja, mit nem teljesít.
 - **Kosár:** az alkalmazás soha nem ad le rendelést. Elavult árakkal nem tölt; ha ebből a hétből már töltött, megerősítést kér. A kosárba írást hiba után nem ismétli magától.
-- **Megosztás:** az utolsó írás nyer, egy kivétellel: ha közben másik eszközön új hét készült, azt nem írja felül, hanem betölti. A sikertelen megosztás látszik a felületen.
+- **Megosztás:** az eszköz megjegyzi, melyik megosztott állapottal volt utoljára szinkronban. Ha a megosztott állapot ennél újabb, azt tölti be, akkor is, ha közben helyben történt módosítás (például a tár késői válasza előtt). Ugyanazon a héten az utolsó írás nyer; másik eszköz új hetét nem írja felül, kivéve ha itt éppen most kért új hetet a felhasználó. A sikertelen megosztás látszik a felületen, és a következő egyeztetéskor pótlódik.
 
 ## Tesztek
 
