@@ -143,6 +143,7 @@ test("web: kijelentkezéskor a böngészős mentés törlődik", async () => {
   const app = await openApp(server, "anna@pelda.hu");
   app.button(app.meals()[0], "Bevált").click();
   assert.ok(app.storage()["menu-state"]);
+  await app.window.__hetfogas.Store.refresh(); // a függő mentés lefut; a valódi böngészőben a kijelentkezés utáni navigáció úgyis megszakítaná
   app.byId("logout").click();
   await until(() => !("menu-state" in app.storage()), "mentés törölve");
   assert.deepEqual(Object.keys(app.storage()), []);
