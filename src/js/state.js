@@ -9,7 +9,7 @@
 const Store = (() => {
   let state = Domain.defaultState();
   let sharedDb = null;
-  let syncedAt = readSyncedAt();
+  let syncedAt = 0;
   let firstSyncDone = false;
   let forceNextWrite = false;
   let flushScheduled = false;
@@ -128,10 +128,14 @@ const Store = (() => {
       notify("remote");
       return;
     }
-    const snapshot = state;
-    await sharedDb.doc(SHARED_STATE_PATH).set({ json: JSON.stringify(snapshot) });
+    // Az állapotot és az időbélyegét az írás előtt rögzítjük: ha írás közben újabb módosítás történik,
+    // az nem számíthat kiírtnak, különben sosem kerülne a megosztott tárba.
+    const writtenAt = state.updatedAt;
+    const payload = JSON.stringify(state);
+    await sharedDb.doc(SHARED_STATE_PATH).set({ json: payload });
     forceNextWrite = false;
-    setSyncedAt(snapshot.updatedAt);
+    setSyncedAt(writtenAt);
+    if (hasUnsyncedChanges()) scheduleSync();
   }
 
   /* Sorba állított művelet a megosztott tárral; a hibája látszik a felületen, a siker törli a jelzést. */
@@ -175,6 +179,7 @@ const Store = (() => {
 
   /* Indulás: böngészős mentés azonnal, a megosztott tár akkor, amikor a futtatókörnyezet válaszol. */
   async function boot() {
+    syncedAt = readSyncedAt();
     const local = readLocal();
     if (local) {
       state = local;

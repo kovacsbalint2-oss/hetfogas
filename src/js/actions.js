@@ -39,7 +39,7 @@ const Actions = (() => {
     let best = null;
     let lastProblems = [];
     for (let attempt = 0; attempt < GENERATION_ATTEMPTS; attempt += 1) {
-      const raw = await Llm.askJson(Prompts.week(state, lastProblems));
+      const raw = await Ai.week(state, lastProblems);
       const days = Array.isArray(raw) ? raw : raw && raw.days;
       const week = Domain.parseWeek({ sample: false, createdAt: Date.now(), days });
       if (!week) {
@@ -86,7 +86,7 @@ const Actions = (() => {
       .map((meal) => meal.name);
     let problem = "";
     for (let attempt = 0; attempt < GENERATION_ATTEMPTS; attempt += 1) {
-      const meal = Domain.parseMeal(await Llm.askJson(Prompts.swap(state, dayIndex, slot, problem)));
+      const meal = Domain.parseMeal(await Ai.swap(state, dayIndex, slot, problem));
       problem = meal ? Domain.swapProblem(meal, otherNames, state.rejectedNames) : "a válasz nem volt érvényes étel";
       if (meal && !problem) return meal;
     }
@@ -153,14 +153,14 @@ const Actions = (() => {
   // ---------- recept részletei ----------
 
   async function loadSteps(meal) {
-    const steps = Domain.parseSteps(await Llm.askJson(Prompts.steps(meal), "quick"));
+    const steps = Domain.parseSteps(await Ai.steps(meal));
     if (!steps) throw new AppError(ERROR.BAD_ANSWER);
     if (isCurrentMeal(meal)) Store.update(() => void (meal.steps = steps));
     else meal.steps = steps;
   }
 
   async function loadGuide(meal) {
-    const guide = Domain.parseGuide(await Llm.askJson(Prompts.guide(meal, Store.get().settings)));
+    const guide = Domain.parseGuide(await Ai.guide(meal, Store.get().settings));
     if (!guide) throw new AppError(ERROR.BAD_ANSWER);
     const apply = () => {
       meal.guide = guide;
@@ -187,7 +187,7 @@ const Actions = (() => {
     Views.renderAll();
     let weekChanged = false;
     try {
-      const answer = Domain.firstArrayIn(await Llm.askJson(Prompts.nutrition(missing, Store.get().settings), "quick"));
+      const answer = Domain.firstArrayIn(await Ai.nutrition(missing, Store.get().settings));
       weekChanged = Store.get().week !== week;
       if (!weekChanged) {
         const filled = answer
@@ -225,7 +225,7 @@ const Actions = (() => {
     for (let start = 0; start < itemsWithCandidates.length; start += PRODUCT_CHOICE_BATCH_SIZE) {
       setKifliStatus("A legjobb termékek kiválasztása…");
       const batch = itemsWithCandidates.slice(start, start + PRODUCT_CHOICE_BATCH_SIZE);
-      Object.assign(priceMap, Domain.parseProductChoices(await Llm.askJson(Prompts.productChoice(batch)), batch));
+      Object.assign(priceMap, Domain.parseProductChoices(await Ai.productChoice(batch), batch));
     }
     if (!Object.keys(priceMap).length) throw new AppError(ERROR.NO_MATCH);
     return priceMap;
