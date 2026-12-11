@@ -50,6 +50,7 @@ const Views = (() => {
   }
 
   function priceTag(meal, derived) {
+    if (!FEATURES.kifli) return null;
     if (!derived.priceMap) return h("p", { class: "tag none" }, "Az ár még nincs lekérve a Kifliről");
     if (derived.pricesStale) return h("p", { class: "tag stale" }, "Az ár elavult, kérd le újra");
     const cost = Domain.mealCost(meal, derived.items, derived.priceMap);
@@ -163,6 +164,15 @@ const Views = (() => {
     const rows = derived.items.map((item, index) => shoppingRow(item, index, state, derived));
     byId("shop").replaceChildren(...(rows.length ? rows : [h("li", {}, "Nincs tétel a listán.")]));
 
+    byId("list-note").textContent = FEATURES.kifli
+      ? "Az alapkészlet tételei (Beállítások) nem szerepelnek a listán. A termékeket a Kifli kínálatából Claude választja ki; a kosárban bármelyiket kicserélheted. Időpontot választani és fizetni a Kifli felületén kell."
+      : "Az alapkészlet tételei (Beállítások) nem szerepelnek a listán. A listát kimásolhatod, és beillesztheted a boltod keresőjébe vagy egy jegyzetbe.";
+    byId("kifli-bar").hidden = !FEATURES.kifli;
+    if (!FEATURES.kifli) {
+      byId("sum").hidden = true;
+      return;
+    }
+
     const hasPrices = Boolean(derived.priceMap);
     byId("sum").hidden = !hasPrices;
     byId("cart").hidden = !hasPrices;
@@ -242,6 +252,7 @@ const Views = (() => {
     for (const [name, sectionId] of Object.entries(VIEW_SECTIONS)) byId(sectionId).hidden = name !== view;
     document.querySelector(".top").hidden = view !== "week";
     for (const id of WEEK_ONLY) byId(id).hidden = view !== "week";
+    if (!FEATURES.kifli) byId("wbar").hidden = true;
     if (view === "set") fillSettingsForm();
     renderStatus();
     window.scrollTo(0, 0);

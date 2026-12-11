@@ -81,11 +81,11 @@
 
 <section id="v-list" hidden>
   <div class="list-head"><h2 class="vt">Bevásárlás</h2><button class="btn small" id="copy">Lista másolása</button></div>
-  <div class="kbar"><button class="btn primary" id="price">Árak lekérése a Kifliről</button><button class="btn" id="cart" hidden>Kosárba teszem a Kiflin</button></div>
+  <div class="kbar" id="kifli-bar"><button class="btn primary" id="price">Árak lekérése a Kifliről</button><button class="btn" id="cart" hidden>Kosárba teszem a Kiflin</button></div>
   <p class="status" id="kstatus" role="status" hidden></p>
   <div class="sum" id="sum" hidden><span id="sumlabel"></span><b id="sumval"></b></div>
   <ul class="list" id="shop"></ul>
-  <p class="note muted">Az alapkészlet tételei (Beállítások) nem szerepelnek a listán. A termékeket a Kifli kínálatából Claude választja ki; a kosárban bármelyiket kicserélheted. Időpontot választani és fizetni a Kifli felületén kell.</p>
+  <p class="note muted" id="list-note"></p>
 </section>
 
 <section id="v-set" hidden>
@@ -98,6 +98,23 @@
   <label class="field"><span>Heti keret (Ft)</span><input id="s-budget" type="number" min="0" step="1000" inputmode="numeric"></label>
   <button class="btn primary" id="save">Mentés</button> <span class="muted" id="saved" role="status"></span>
   <p class="note muted" id="liked"></p>
+  <section class="account" id="account" hidden>
+    <h3 class="account-title">Fiók és háztartás</h3>
+    <p id="account-email"></p>
+    <p id="account-invite"></p>
+    <p class="muted" id="account-quota"></p>
+    <div class="row">
+      <button class="btn small" type="button" id="logout">Kijelentkezés</button>
+      <button class="btn small quiet" type="button" id="delete-account">Fiók törlése</button>
+    </div>
+    <div id="delete-confirm" hidden>
+      <label class="field"><span>A törléshez írd be a jelszavad</span><input id="delete-password" type="password" autocomplete="current-password"></label>
+      <button class="btn small" type="button" id="delete-confirm-button">Végleges törlés</button>
+      <p class="muted">Ha te vagy a háztartás utolsó tagja, a hét, a beállítások és a visszajelzések is törlődnek.</p>
+    </div>
+    <p class="status warn" id="account-status" role="status" hidden></p>
+    <p class="note muted"><a href="/adatkezeles/">Adatkezelési tájékoztató</a></p>
+  </section>
 </section>
 
 </div>

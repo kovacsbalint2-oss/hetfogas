@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Adatkezelési tájékoztató – Hétfogás</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Onest:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light;--cobalt:#1f43b0;--ink:#101737;--paper:#fbfcf8;--muted:#4f587a;--warn:#ffe1d9;
+--display:"Bricolage Grotesque","Arial Black",system-ui,sans-serif;--body:"Onest",system-ui,-apple-system,"Segoe UI",sans-serif}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 17px/1.6 var(--body)}
+main{max-width:720px;margin:0 auto;padding:28px 20px 80px}
+a{color:var(--cobalt)}
+h1{font:800 42px/1 var(--display);letter-spacing:-.03em;margin:18px 0 12px}
+h2{font:800 24px/1.15 var(--display);letter-spacing:-.02em;margin:34px 0 8px}
+.draft{background:var(--warn);border-radius:16px;padding:14px 16px;font-weight:500}
+table{border-collapse:collapse;width:100%;font-size:15.5px}
+th,td{text-align:left;vertical-align:top;padding:9px 10px 9px 0;border-bottom:1px solid rgba(16,23,55,.15)}
+.wide{overflow-x:auto}
+mark{background:#fff1c4;padding:0 3px}
+</style>
+</head>
+<body>
+<main>
+  <a href="/">Hétfogás</a>
+  <h1>Adatkezelési tájékoztató</h1>
+  <p class="draft">Tervezet. A sárgával jelölt részeket az üzemeltetőnek kell kitöltenie, és a szöveget élesítés előtt jogásznak kell átnéznie. Ez a szöveg nem jogi tanács.</p>
+
+  <h2>Ki kezeli az adataidat</h2>
+  <p>Adatkezelő: <mark>[név vagy cégnév]</mark>, <mark>[cím]</mark>. Kapcsolat: <mark>[e-mail cím]</mark>.</p>
+
+  <h2>Milyen adatokat kezelünk, és miért</h2>
+  <div class="wide">
+  <table>
+    <tr><th>Adat</th><th>Cél</th><th>Jogalap</th></tr>
+    <tr><td>E-mail cím</td><td>Belépés, a fiók azonosítása</td><td>A szolgáltatás nyújtása (szerződés teljesítése)</td></tr>
+    <tr><td>Jelszó (csak visszafejthetetlen lenyomatként)</td><td>Belépés</td><td>A szolgáltatás nyújtása</td></tr>
+    <tr><td>A háztartás beállításai: felnőttek száma, a gyerekek életkora, amit nem esztek, konyhai eszközök, alapkészlet, heti keret</td><td>A heti menü összeállítása</td><td>A szolgáltatás nyújtása</td></tr>
+    <tr><td>A heti menü, a visszajelzések (bevált, nem vált be) és a bevásárlólista állapota</td><td>A menü megjelenítése és megosztása a háztartás tagjai között</td><td>A szolgáltatás nyújtása</td></tr>
+    <tr><td>Munkamenet-azonosító (süti), IP-cím a kérésekben</td><td>Bejelentkezve maradás, visszaélések megelőzése (próbálkozások korlátozása)</td><td>Jogos érdek</td></tr>
+  </table>
+  </div>
+  <p>Az „amit nem eszünk” mezőbe ne írj egészségi állapotra utaló adatot (például betegséget vagy allergiát), csak az ételek és alapanyagok nevét.</p>
+
+  <h2>Kinek adjuk át</h2>
+  <p>Az adatokat nem adjuk el, és hirdetési célra nem használjuk. A működéshez ezeket az adatfeldolgozókat vesszük igénybe:</p>
+  <div class="wide">
+  <table>
+    <tr><th>Szolgáltató</th><th>Mit kap meg</th></tr>
+    <tr><td>Anthropic (nyelvi modell)</td><td>A menü generálásakor a háztartás beállításait, a korábbi visszajelzéseket és az ételek adatait. E-mail címet és jelszót nem.</td></tr>
+    <tr><td><mark>[tárhelyszolgáltató, például Vercel]</mark></td><td>Az alkalmazás kiszolgálása; a kérések adatai (IP-cím, sütik) áthaladnak rajta.</td></tr>
+    <tr><td><mark>[adatbázis-szolgáltató, például Neon]</mark></td><td>A fiókok és a háztartások tárolt adatai.</td></tr>
+  </table>
+  </div>
+  <p>Ezek a szolgáltatók az Európai Unión kívül is kezelhetnek adatot. <mark>[Az adattovábbítás jogalapja és helye: az üzemeltető tölti ki a szolgáltatókkal kötött szerződések alapján.]</mark></p>
+
+  <h2>Meddig őrizzük</h2>
+  <p>Az adataidat a fiókod törléséig őrizzük. A munkamenetek 30 nap után lejárnak. A korlátozáshoz használt számlálók legfeljebb néhány napig maradnak meg.</p>
+
+  <h2>Sütik</h2>
+  <p>Egyetlen sütit használunk (<code>hf_session</code>), amely a bejelentkezéshez szükséges. Követő vagy hirdetési sütit nem használunk. Az oldal a betűtípusokat a Google Fonts szolgáltatásból tölti be, ami a böngésződ IP-címét a Google-nek továbbítja.</p>
+
+  <h2>A jogaid</h2>
+  <p>Kérheted az adataidhoz való hozzáférést, azok helyesbítését, törlését, az adatkezelés korlátozását és az adataid hordozható formában történő kiadását. A fiókodat és vele az adataidat bármikor törölheted a Beállítások alján. Ha a háztartásban más tag is van, a közös menü nála megmarad.</p>
+  <p>Panasszal a Nemzeti Adatvédelmi és Információszabadság Hatósághoz (NAIH) fordulhatsz.</p>
+
+  <h2>Gyerekek adatai</h2>
+  <p>A szolgáltatást felnőttek használják. A gyerekekről csak az életkorukat kérjük, nevet nem.</p>
+
+  <p><mark>[Hatályos: dátum]</mark></p>
+</main>
+</body>
+</html>

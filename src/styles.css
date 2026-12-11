@@ -94,3 +94,7 @@ dialog[open]{animation:up .3s cubic-bezier(.2,.8,.2,1)}
 .status.warn{background:var(--t3)}
 
 .hero .tag.stale{display:none}
+.account{margin-top:28px;padding-top:20px;border-top:2px solid var(--line)}
+.account-title{font:800 24px/1.1 var(--display);letter-spacing:-.02em;margin:0 0 10px}
+.account p{margin:0 0 8px}.account a{color:var(--accent)}
+.account code{font:600 16px/1 ui-monospace,Menlo,monospace;background:var(--t2);padding:4px 8px;border-radius:8px;letter-spacing:.06em}

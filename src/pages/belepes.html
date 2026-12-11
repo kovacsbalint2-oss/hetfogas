@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Belépés – Hétfogás</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Onest:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light;--sun:#ffc93c;--cobalt:#1f43b0;--tomato:#e8442a;--ink:#101737;--paper:#fbfcf8;--muted:#4f587a;--line:rgba(16,23,55,.18);
+--display:"Bricolage Grotesque","Arial Black",system-ui,sans-serif;--body:"Onest",system-ui,-apple-system,"Segoe UI",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--sun);color:var(--ink);font:400 17px/1.5 var(--body);display:flex;flex-direction:column;align-items:center;padding:28px 16px 40px}
+a{color:var(--cobalt)}
+:focus-visible{outline:3px solid var(--tomato);outline-offset:2px}
+.mark{font:800 30px/1 var(--display);letter-spacing:-.04em;text-decoration:none;color:var(--ink);margin-bottom:26px}
+.card{background:var(--paper);border-radius:32px;padding:28px 24px;width:100%;max-width:440px}
+h1{font:800 38px/1 var(--display);letter-spacing:-.03em;margin:0 0 8px}
+.lead{margin:0 0 22px;color:var(--muted)}
+.field{display:flex;flex-direction:column;gap:5px;margin-bottom:16px}
+.field span{font-weight:600;font-size:14px}
+.field small{color:var(--muted);font-size:13px}
+.field input{font:inherit;color:inherit;background:#fff;border:2px solid var(--line);border-radius:16px;padding:13px 14px;width:100%}
+.check{display:flex;gap:10px;align-items:flex-start;margin-bottom:18px;font-size:15px}
+.check input{width:20px;height:20px;margin-top:2px;accent-color:var(--cobalt);flex:none}
+button{font:600 17px/1.2 var(--body);cursor:pointer}
+.submit{width:100%;border:0;border-radius:999px;padding:16px;background:var(--cobalt);color:#fff}
+.submit[disabled]{opacity:.5;cursor:default}
+.switch{margin:18px 0 0;text-align:left}
+.switch button{border:0;background:none;color:var(--cobalt);text-decoration:underline;text-underline-offset:3px;padding:0;font-size:16px}
+.error{background:#ffe1d9;border-radius:16px;padding:12px 14px;margin:0 0 16px;font-weight:500}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<a class="mark" href="/">Hétfogás</a>
+<main class="card">
+  <h1 id="title">Belépés</h1>
+  <p class="lead" id="lead">Lépj be a háztartásod heti menüjéhez.</p>
+  <p class="error" id="error" role="alert" hidden></p>
+  <form id="form" novalidate>
+    <label class="field"><span>E-mail cím</span><input id="email" type="email" autocomplete="email" required></label>
+    <label class="field"><span>Jelszó</span><input id="password" type="password" autocomplete="current-password" required><small id="password-hint" hidden>Legalább 10 karakter. Elfelejtett jelszót egyelőre nem tudunk visszaállítani, ezért jegyezd fel.</small></label>
+    <div id="register-only" hidden>
+      <label class="field"><span>Meghívókód (nem kötelező)</span><input id="invite" type="text" autocomplete="off" autocapitalize="characters"><small>Ha a párod már regisztrált, a kódját a Beállítások alján találja. Kód nélkül új háztartást kapsz.</small></label>
+      <label class="check"><input id="privacy" type="checkbox"><span>Elolvastam és elfogadom az <a href="/adatkezeles/" target="_blank" rel="noopener">adatkezelési tájékoztatót</a>.</span></label>
+    </div>
+    <button class="submit" id="submit" type="submit">Belépek</button>
+  </form>
+  <p class="switch"><span id="switch-text">Még nincs fiókod?</span> <button type="button" id="switch">Regisztrálok</button></p>
+</main>
+<script>
+(() => {
+  "use strict";
+  const APP_PATH = "/app/";
+  const MESSAGES = {
+    "bad-email": "Adj meg egy érvényes e-mail címet.",
+    "bad-password": "A jelszó legalább 10 karakter legyen.",
+    "bad-credentials": "Hibás e-mail cím vagy jelszó.",
+    "privacy-not-accepted": "A regisztrációhoz el kell fogadnod az adatkezelési tájékoztatót.",
+    "email-taken": "Ezzel az e-mail címmel már van fiók. Lépj be.",
+    "bad-invite": "Ez a meghívókód nem érvényes.",
+    "household-full": "Ebbe a háztartásba már nem lehet több tagot felvenni.",
+    "rate-limited": "Túl sok próbálkozás. Várj negyed órát, és próbáld újra.",
+  };
+  const byId = (id) => document.getElementById(id);
+  let registering = new URLSearchParams(window.location.search).has("regisztracio");
+
+  function showError(text) {
+    byId("error").hidden = !text;
+    byId("error").textContent = text;
+  }
+
+  function render() {
+    byId("title").textContent = registering ? "Regisztráció" : "Belépés";
+    byId("lead").textContent = registering ? "Hozz létre fiókot, és egy perc múlva megvan az első heted." : "Lépj be a háztartásod heti menüjéhez.";
+    byId("submit").textContent = registering ? "Regisztrálok" : "Belépek";
+    byId("switch-text").textContent = registering ? "Van már fiókod?" : "Még nincs fiókod?";
+    byId("switch").textContent = registering ? "Belépek" : "Regisztrálok";
+    byId("register-only").hidden = !registering;
+    byId("password-hint").hidden = !registering;
+    byId("password").autocomplete = registering ? "new-password" : "current-password";
+  }
+
+  async function submit(event) {
+    event.preventDefault();
+    showError("");
+    const body = { email: byId("email").value, password: byId("password").value };
+    if (registering) {
+      body.inviteCode = byId("invite").value;
+      body.acceptedPrivacy = byId("privacy").checked;
+    }
+    byId("submit").disabled = true;
+    try {
+      const response = await fetch("/api/auth/" + (registering ? "register" : "login"), {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "X-Hetfogas": "1" },
+        body: JSON.stringify(body),
+      });
+      if (response.ok) {
+        window.location.assign(APP_PATH);
+        return;
+      }
+      const payload = await response.json().catch(() => null);
+      showError(MESSAGES[payload && payload.error] || "Ez most nem sikerült. Próbáld újra egy perc múlva.");
+    } catch {
+      showError("A szerver most nem érhető el. Ellenőrizd a kapcsolatot, és próbáld újra.");
+    }
+    byId("submit").disabled = false;
+  }
+
+  byId("form").addEventListener("submit", submit);
+  byId("switch").addEventListener("click", () => {
+    registering = !registering;
+    showError("");
+    render();
+  });
+  render();
+
+  // Aki már be van jelentkezve, azt egyből az alkalmazásba visszük.
+  fetch("/api/me", { credentials: "same-origin" }).then((response) => {
+    if (response.ok) window.location.assign(APP_PATH);
+  }).catch(() => {});
+})();
+</script>
+</body>
+</html>

@@ -53,6 +53,7 @@ function start() {
     }
   });
   bindEvents();
+  Views.showView(Ui.view);
   Views.renderAll();
   Store.boot(); // a megosztott tár válaszára nem várunk: a böngészős mentés azonnal látszik
   Actions.ensureNutrition();
