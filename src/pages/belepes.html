@@ -62,7 +62,18 @@ button{font:600 17px/1.2 var(--body);cursor:pointer}
     "household-full": "Ebbe a háztartásba már nem lehet több tagot felvenni.",
     "rate-limited": "Túl sok próbálkozás. Várj negyed órát, és próbáld újra.",
   };
+  // Amit az alkalmazás a böngészőben tárol. Belépéskor és kijelentkezett állapotban töröljük,
+  // hogy egy korábbi fiók menüje ne jelenjen meg, és ne keveredjen össze egy másik háztartáséval.
+  const LOCAL_KEYS = ["menu-state", "hetfogas-carted", "hetfogas-synced-at", "hetfogas-owner"];
   const byId = (id) => document.getElementById(id);
+
+  function clearLocalData() {
+    try {
+      for (const key of LOCAL_KEYS) localStorage.removeItem(key);
+    } catch {
+      // Tároló nélkül nincs mit törölni.
+    }
+  }
   let registering = new URLSearchParams(window.location.search).has("regisztracio");
 
   function showError(text) {
@@ -98,6 +109,7 @@ button{font:600 17px/1.2 var(--body);cursor:pointer}
         body: JSON.stringify(body),
       });
       if (response.ok) {
+        clearLocalData();
         window.location.assign(APP_PATH);
         return;
       }
@@ -120,6 +132,7 @@ button{font:600 17px/1.2 var(--body);cursor:pointer}
   // Aki már be van jelentkezve, azt egyből az alkalmazásba visszük.
   fetch("/api/me", { credentials: "same-origin" }).then((response) => {
     if (response.ok) window.location.assign(APP_PATH);
+    else clearLocalData();
   }).catch(() => {});
 })();
 </script>

@@ -168,7 +168,7 @@ const Domain = (() => {
   function parsePriceMap(raw) {
     const map = {};
     if (!raw || typeof raw !== "object") return map;
-    for (const [key, entry] of Object.entries(raw)) {
+    for (const [key, entry] of Object.entries(raw).slice(0, LIMITS.pricedItems)) {
       if (!entry || typeof entry !== "object") continue;
       const id = numberInRange(entry.id, 1, Number.MAX_SAFE_INTEGER);
       const price = numberInRange(entry.price, 0.01, LIMITS.budget);
@@ -193,19 +193,20 @@ const Domain = (() => {
     if (!Object.keys(map).length) return null;
     return {
       fetchedAt: numberInRange(raw.fetchedAt ?? raw.at, 0, Number.MAX_SAFE_INTEGER) || 0,
-      signature: typeof (raw.signature ?? raw.sig) === "string" ? raw.signature ?? raw.sig : "",
+      signature: typeof (raw.signature ?? raw.sig) === "string" ? (raw.signature ?? raw.sig).slice(0, LIMITS.signatureLength) : "",
       map,
     };
   }
 
   function parseNameList(raw) {
-    return Array.isArray(raw) ? [...new Set(raw.map((name) => cleanText(name, LIMITS.nameLength)).filter(Boolean))] : [];
+    // A legutóbbi bejegyzések maradnak meg, hogy a lista ne nőhessen korlátlanul.
+    return Array.isArray(raw) ? [...new Set(raw.map((name) => cleanText(name, LIMITS.nameLength)).filter(Boolean))].slice(-LIMITS.storedNames) : [];
   }
 
   function parseCheckedItems(raw) {
     const checked = {};
     if (raw && typeof raw === "object") {
-      for (const [key, value] of Object.entries(raw)) if (value === true) checked[key] = true;
+      for (const [key, value] of Object.entries(raw).slice(0, LIMITS.checkedItems)) if (value === true) checked[key.slice(0, LIMITS.nameLength + 16)] = true;
     }
     return checked;
   }

@@ -3,6 +3,9 @@
 
 const FEATURES = { kifli: true, account: false };
 
+/* Az artifactban nincs bejelentkezés: a böngészős mentés azé, aki az oldalt nézi. */
+const Platform = { ready: () => Promise.resolve() };
+
 const Capabilities = (() => {
   const cache = new Map();
 

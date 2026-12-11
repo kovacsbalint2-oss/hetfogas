@@ -15,26 +15,33 @@ const DEFAULT_CONFIG = {
   secureCookies: true,
   sessionDays: 30,
   maxStateBytes: 200 * 1024,
+  maxClockSkewMs: 5 * MINUTE_MS,
   minPasswordLength: 10,
   maxPasswordLength: 200,
   limits: {
-    loginPerIp: { max: 20, windowMs: 15 * MINUTE_MS },
-    loginPerEmail: { max: 10, windowMs: 15 * MINUTE_MS },
+    loginPerIp: { max: 50, windowMs: 15 * MINUTE_MS },
+    // Csak a sikertelen kísérletek számítanak. A szoros korlát címre ÉS IP-re szól, hogy más ne tudja kizárni a fiók gazdáját;
+    // a csak címre szóló magas plafon az elosztott találgatást fogja meg.
+    loginFailuresPerEmailAndIp: { max: 10, windowMs: 15 * MINUTE_MS },
+    loginFailuresPerEmail: { max: 100, windowMs: 15 * MINUTE_MS },
     registerPerIp: { max: 10, windowMs: HOUR_MS },
+    passwordChecksPerUser: { max: 10, windowMs: 15 * MINUTE_MS },
     stateWritesPerHousehold: { max: 3000, windowMs: DAY_MS },
     aiPerHousehold: { max: 40, windowMs: DAY_MS },
+    aiPerIp: { max: 120, windowMs: DAY_MS },
+    aiGlobal: { max: 2000, windowMs: DAY_MS }, // az egész szolgáltatás napi plafonja: a költség felső korlátja
   },
 };
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL_PATTERN = /^[^\s@\p{Cc}]+@[^\s@\p{Cc}]+\.[^\s@\p{Cc}]+$/u;
 const MAX_EMAIL_LENGTH = 254;
 const MAX_PROBLEMS = 20;
 const MAX_PROBLEM_LENGTH = 200;
 const MEALS_PER_WEEK = DAYS_IN_WEEK * SLOTS.length;
 
 class HttpError extends Error {
-  constructor(status, code, message = "") {
-    super(message || code);
+  constructor(status, code) {
+    super(code);
     this.status = status;
     this.code = code;
   }
@@ -43,23 +50,36 @@ class HttpError extends Error {
 const json = (status, body, headers = {}) => ({ status, headers, body });
 const noContent = (headers = {}) => ({ status: 204, headers, body: null });
 
-function createApp({ repo, llm, now = () => Date.now(), config = {} }) {
+function createApp({ repo, llm, now = () => Date.now(), config = {}, log = console.error }) {
   const settings = { ...DEFAULT_CONFIG, ...config, limits: { ...DEFAULT_CONFIG.limits, ...(config.limits || {}) } };
   // Ismeretlen címnél is elvégezzük a jelszóellenőrzés munkáját, hogy a válaszidő ne árulja el, létezik-e a fiók.
-  const dummyHash = security.hashPassword("nem-letezo-fiok-" + security.newSessionToken());
+  // Lustán készül, hogy egy esetleges hiba ne kezeletlen ígéretként jelenjen meg induláskor.
+  let dummyHash = null;
+  const getDummyHash = () => (dummyHash ||= security.hashPassword("nem-letezo-fiok-" + security.newSessionToken()));
 
-  // ---------- segédek ----------
+  // ---------- korlátozás ----------
 
-  function counterKey(name, subject, windowMs) {
-    return `${name}:${subject}:${Math.floor(now() / windowMs)}`;
+  function counterKey(name, subject) {
+    const limit = settings.limits[name];
+    return `${name}:${security.fingerprint(subject)}:${Math.floor(now() / limit.windowMs)}`;
+  }
+
+  async function countEvent(name, subject) {
+    const limit = settings.limits[name];
+    return repo.incrementCounter(counterKey(name, subject), new Date(now() + 2 * limit.windowMs));
   }
 
   /* Egy esemény számolása; a kereten felül 429-es hibát dob. */
   async function countAgainstLimit(name, subject, errorCode = "rate-limited") {
-    const limit = settings.limits[name];
-    const count = await repo.incrementCounter(counterKey(name, subject, limit.windowMs), new Date(now() + 2 * limit.windowMs));
-    if (count > limit.max) throw new HttpError(429, errorCode);
+    if ((await countEvent(name, subject)) > settings.limits[name].max) throw new HttpError(429, errorCode);
   }
+
+  /* Ellenőrzés számolás nélkül: akkor használjuk, amikor csak a sikertelen kísérlet számít. */
+  async function requireBelowLimit(name, subject) {
+    if ((await repo.readCounter(counterKey(name, subject))) >= settings.limits[name].max) throw new HttpError(429, "rate-limited");
+  }
+
+  // ---------- bemenet ----------
 
   function requireText(value, code, maxLength) {
     if (typeof value !== "string" || !value.trim() || value.length > maxLength) throw new HttpError(400, code);
@@ -67,10 +87,22 @@ function createApp({ repo, llm, now = () => Date.now(), config = {} }) {
   }
 
   function readEmail(body) {
-    const email = requireText(body.email, "bad-email", MAX_EMAIL_LENGTH).trim().toLowerCase();
+    const email = requireText(body.email, "bad-email", MAX_EMAIL_LENGTH).normalize("NFC").trim().toLowerCase();
     if (!EMAIL_PATTERN.test(email)) throw new HttpError(400, "bad-email");
     return email;
   }
+
+  /* Új jelszó ellenőrzése. A jelszavakat egységes Unicode-alakra hozzuk, hogy az ékezetes betűk minden eszközről ugyanazt jelentsék. */
+  function readNewPassword(value) {
+    if (typeof value !== "string") throw new HttpError(400, "bad-password");
+    const password = value.normalize("NFC");
+    if (password.length < settings.minPasswordLength || password.length > settings.maxPasswordLength) throw new HttpError(400, "bad-password");
+    return password;
+  }
+
+  const readPassword = (value, code) => requireText(value, code, settings.maxPasswordLength).normalize("NFC");
+
+  // ---------- munkamenet ----------
 
   function sessionHeaders(token) {
     return { "Set-Cookie": security.sessionCookie(token, settings.sessionDays * 24 * 3600, settings.secureCookies) };
@@ -86,11 +118,21 @@ function createApp({ repo, llm, now = () => Date.now(), config = {} }) {
     return sessionHeaders(token);
   }
 
-  async function requireUser(request) {
+  async function requireSession(request) {
     const token = security.readSessionToken(request.headers.cookie);
-    const user = token ? await repo.findUserBySession(security.hashToken(token), new Date(now())) : null;
+    const tokenHash = token ? security.hashToken(token) : null;
+    const user = tokenHash ? await repo.findUserBySession(tokenHash, new Date(now())) : null;
     if (!user) throw new HttpError(401, "signed-out");
-    return user;
+    return { user, tokenHash };
+  }
+
+  const requireUser = async (request) => (await requireSession(request)).user;
+
+  /* A bejelentkezett felhasználó jelszavának ellenőrzése érzékeny művelet előtt, korlátozott számú próbával. */
+  async function confirmPassword(user, value) {
+    const password = readPassword(value, "wrong-password");
+    await countAgainstLimit("passwordChecksPerUser", user.id);
+    if (!(await security.verifyPassword(password, user.passwordHash))) throw new HttpError(403, "wrong-password");
   }
 
   // ---------- fiók ----------
@@ -98,14 +140,12 @@ function createApp({ repo, llm, now = () => Date.now(), config = {} }) {
   async function register(request) {
     const body = request.body;
     const email = readEmail(body);
-    if (typeof body.password !== "string" || body.password.length < settings.minPasswordLength || body.password.length > settings.maxPasswordLength) {
-      throw new HttpError(400, "bad-password");
-    }
+    const password = readNewPassword(body.password);
     if (body.acceptedPrivacy !== true) throw new HttpError(400, "privacy-not-accepted");
     const inviteCode = typeof body.inviteCode === "string" && body.inviteCode.trim() ? body.inviteCode.trim().toUpperCase().slice(0, 32) : null;
     await countAgainstLimit("registerPerIp", request.ip);
 
-    const passwordHash = await security.hashPassword(body.password);
+    const passwordHash = await security.hashPassword(password);
     let user;
     try {
       user = await repo.createUser({ email, passwordHash, inviteCode, newInviteCode: security.newInviteCode(), now: new Date(now()) });
@@ -118,14 +158,20 @@ function createApp({ repo, llm, now = () => Date.now(), config = {} }) {
 
   async function login(request) {
     const email = readEmail(request.body);
-    const password = requireText(request.body.password, "bad-credentials", settings.maxPasswordLength);
+    const password = readPassword(request.body.password, "bad-credentials");
+    const emailAndIp = `${email}|${request.ip}`;
     await countAgainstLimit("loginPerIp", request.ip);
-    await countAgainstLimit("loginPerEmail", email);
+    await requireBelowLimit("loginFailuresPerEmailAndIp", emailAndIp);
+    await requireBelowLimit("loginFailuresPerEmail", email);
+    await repo.deleteExpired(new Date(now()));
 
     const user = await repo.findUserByEmail(email);
-    const passwordMatches = await security.verifyPassword(password, user ? user.passwordHash : await dummyHash);
-    if (!user || !passwordMatches) throw new HttpError(401, "bad-credentials");
-    await repo.deleteExpired(new Date(now()));
+    const passwordMatches = await security.verifyPassword(password, user ? user.passwordHash : await getDummyHash());
+    if (!user || !passwordMatches) {
+      await countEvent("loginFailuresPerEmailAndIp", emailAndIp);
+      await countEvent("loginFailuresPerEmail", email);
+      throw new HttpError(401, "bad-credentials");
+    }
     return json(200, { email: user.email }, await startSession(user));
   }
 
@@ -138,15 +184,36 @@ function createApp({ repo, llm, now = () => Date.now(), config = {} }) {
   async function me(request) {
     const user = await requireUser(request);
     const household = await repo.getHousehold(user.householdId);
+    if (!household) throw new HttpError(401, "signed-out");
     const limit = settings.limits.aiPerHousehold;
-    const used = await repo.readCounter(counterKey("aiPerHousehold", user.householdId, limit.windowMs));
-    return json(200, { email: user.email, household: { inviteCode: household.inviteCode, members: household.members }, quota: { used: Math.min(used, limit.max), limit: limit.max } });
+    const used = await repo.readCounter(counterKey("aiPerHousehold", user.householdId));
+    return json(200, {
+      email: user.email,
+      household: { id: household.id, inviteCode: household.inviteCode, memberEmails: household.memberEmails },
+      quota: { used: Math.min(used, limit.max), limit: limit.max },
+    });
+  }
+
+  /* Jelszócsere: a jelenlegi munkamenet megmarad, a felhasználó minden más eszközén megszűnik a bejelentkezés. */
+  async function changePassword(request) {
+    const { user, tokenHash } = await requireSession(request);
+    const newPassword = readNewPassword(request.body.newPassword);
+    await confirmPassword(user, request.body.currentPassword);
+    await repo.changePassword(user.id, await security.hashPassword(newPassword), tokenHash);
+    return noContent();
+  }
+
+  /* Új meghívókód: a régi azonnal érvénytelen. A már csatlakozott tagokat nem érinti. */
+  async function rotateInviteCode(request) {
+    const user = await requireUser(request);
+    const inviteCode = security.newInviteCode();
+    await repo.setInviteCode(user.householdId, inviteCode);
+    return json(200, { inviteCode });
   }
 
   async function deleteAccount(request) {
     const user = await requireUser(request);
-    const password = requireText(request.body.password, "wrong-password", settings.maxPasswordLength);
-    if (!(await security.verifyPassword(password, user.passwordHash))) throw new HttpError(403, "wrong-password");
+    await confirmPassword(user, request.body.password);
     await repo.deleteUser(user);
     return noContent(clearedSessionHeaders());
   }
@@ -156,10 +223,11 @@ function createApp({ repo, llm, now = () => Date.now(), config = {} }) {
   async function readState(request) {
     const user = await requireUser(request);
     const household = await repo.getHousehold(user.householdId);
-    return json(200, { json: household.stateJson });
+    return json(200, { json: household ? household.stateJson : null });
   }
 
-  /* Az állapotot ellenőrizve és normalizálva tároljuk: ami nem érvényes, nem kerül az adatbázisba. */
+  /* Az állapotot ellenőrizve és normalizálva tároljuk: ami nem érvényes, nem kerül az adatbázisba.
+     Az időbélyeget a szerver órájához kötjük, mert egy jövőbeli érték a háztartás minden eszközén megakasztaná a mentést. */
   async function writeState(request) {
     const user = await requireUser(request);
     const text = request.body.json;
@@ -171,8 +239,11 @@ function createApp({ repo, llm, now = () => Date.now(), config = {} }) {
       parsed = null;
     }
     if (!parsed) throw new HttpError(422, "bad-state");
+    parsed.updatedAt = Math.min(parsed.updatedAt, now() + settings.maxClockSkewMs);
+    const stored = JSON.stringify(parsed);
+    if (Buffer.byteLength(stored) > settings.maxStateBytes) throw new HttpError(413, "state-too-large");
     await countAgainstLimit("stateWritesPerHousehold", user.householdId);
-    await repo.saveState(user.householdId, JSON.stringify(parsed), new Date(now()));
+    await repo.saveState(user.householdId, stored, new Date(now()));
     return noContent();
   }
 
@@ -194,32 +265,74 @@ function createApp({ repo, llm, now = () => Date.now(), config = {} }) {
     return (Array.isArray(raw) ? raw : []).slice(0, MAX_PROBLEMS).map((problem) => String(problem).slice(0, MAX_PROBLEM_LENGTH));
   }
 
-  /* Szándékonként a prompt és a modellszint. A prompt mindig itt, a szerveren készül ellenőrzött bemenetből:
-     a kliens nem küldhet tetszőleges szöveget a modellnek. */
+  /* A tápértékválaszból csak az érvényes, létező ételre mutató tételek maradnak. */
+  function nutritionAnswer(raw, mealCount) {
+    const answer = [];
+    for (const entry of Domain.firstArrayIn(raw)) {
+      if (!entry || !Domain.isIndex(entry.index) || entry.index >= mealCount) continue;
+      const nutrition = Domain.parseNutrition(entry);
+      if (nutrition) answer.push({ index: entry.index, ...nutrition });
+    }
+    return answer;
+  }
+
+  /* Szándékonként: a prompt (ellenőrzött bemenetből, mindig a szerveren), a modellszint, a válasz hosszkorlátja,
+     és a válasz ellenőrzése. A kliens nem küldhet tetszőleges szöveget a modellnek, és csak az adott szándéknak
+     megfelelő, normalizált adatot kapja vissza, így a végpont nem használható általános modell-átjáróként. */
   const INTENTS = {
-    week: (body) => ({ prompt: Prompts.week(requireState(body), readProblems(body.problems)) }),
+    week: (body) => ({
+      prompt: Prompts.week(requireState(body), readProblems(body.problems)),
+      maxTokens: 8000,
+      shape: (raw) => {
+        const week = Domain.parseWeek({ sample: false, createdAt: now(), days: Array.isArray(raw) ? raw : raw && raw.days });
+        return week ? { days: week.days } : null;
+      },
+    }),
     swap: (body) => {
       if (!Number.isInteger(body.dayIndex) || body.dayIndex < 0 || body.dayIndex >= DAYS_IN_WEEK || !SLOTS.includes(body.slot)) throw new HttpError(400, "bad-input");
-      return { prompt: Prompts.swap(requireState(body), body.dayIndex, body.slot, readProblems([body.problem || ""])[0]) };
+      return {
+        prompt: Prompts.swap(requireState(body), body.dayIndex, body.slot, readProblems([body.problem || ""])[0]),
+        maxTokens: 1500,
+        shape: (raw) => Domain.parseMeal(raw),
+      };
     },
-    steps: (body) => ({ prompt: Prompts.steps(requireMeal(body.meal)), tier: "quick" }),
-    guide: (body) => ({ prompt: Prompts.guide(requireMeal(body.meal), Domain.parseSettings(body.settings)) }),
+    steps: (body) => ({
+      prompt: Prompts.steps(requireMeal(body.meal)),
+      tier: "quick",
+      maxTokens: 800,
+      shape: (raw) => ({ steps: Domain.parseSteps(raw) || [] }),
+    }),
+    guide: (body) => ({
+      prompt: Prompts.guide(requireMeal(body.meal), Domain.parseSettings(body.settings)),
+      maxTokens: 2500,
+      shape: (raw) => ({ steps: Domain.parseGuide(raw) || [] }),
+    }),
     nutrition: (body) => {
       if (!Array.isArray(body.meals) || !body.meals.length || body.meals.length > MEALS_PER_WEEK) throw new HttpError(400, "bad-input");
-      return { prompt: Prompts.nutrition(body.meals.map(requireMeal), Domain.parseSettings(body.settings)), tier: "quick" };
+      const meals = body.meals.map(requireMeal);
+      return {
+        prompt: Prompts.nutrition(meals, Domain.parseSettings(body.settings)),
+        tier: "quick",
+        maxTokens: 1500,
+        shape: (raw) => nutritionAnswer(raw, meals.length),
+      };
     },
   };
 
-  async function askModel(request, intent) {
+  async function askModel(request, intentName) {
     const user = await requireUser(request);
-    if (!Object.hasOwn(INTENTS, intent)) throw new HttpError(404, "not-found");
-    const { prompt, tier } = INTENTS[intent](request.body);
+    if (!Object.hasOwn(INTENTS, intentName)) throw new HttpError(404, "not-found");
+    const intent = INTENTS[intentName](request.body);
     await countAgainstLimit("aiPerHousehold", user.householdId, "quota");
+    await countAgainstLimit("aiPerIp", request.ip, "quota");
+    await countAgainstLimit("aiGlobal", "all", "quota");
     try {
-      return json(200, { result: await llm.askJson(prompt, tier) });
+      const raw = await llm.askJson(intent.prompt, { tier: intent.tier, maxTokens: intent.maxTokens });
+      return json(200, { result: intent.shape(raw) });
     } catch (error) {
-      if (error instanceof LlmError) throw new HttpError(502, "llm-failed");
-      throw error;
+      if (!(error instanceof LlmError)) throw error;
+      log("Nyelvimodell-hiba:", error.message); // üzemeltetői jelzés (rossz kulcs, ismeretlen modell, időtúllépés); személyes adat nincs benne
+      throw new HttpError(502, "llm-failed");
     }
   }
 
@@ -230,7 +343,9 @@ function createApp({ repo, llm, now = () => Date.now(), config = {} }) {
     "POST /auth/login": login,
     "POST /auth/logout": logout,
     "GET /me": me,
+    "POST /account/password": changePassword,
     "DELETE /account": deleteAccount,
+    "POST /household/invite": rotateInviteCode,
     "GET /state": readState,
     "PUT /state": writeState,
   };
@@ -259,7 +374,7 @@ function createApp({ repo, llm, now = () => Date.now(), config = {} }) {
       return { ...response, headers: { ...baseHeaders, ...response.headers } };
     } catch (error) {
       if (error instanceof HttpError) return json(error.status, { error: error.code }, baseHeaders);
-      console.error("Váratlan szerverhiba:", error);
+      log("Váratlan szerverhiba:", error && error.message ? error.message : error);
       return json(500, { error: "server-error" }, baseHeaders);
     }
   }

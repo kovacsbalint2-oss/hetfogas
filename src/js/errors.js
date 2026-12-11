@@ -38,7 +38,7 @@ function describeError(error, { cartWrite = false } = {}) {
     case ERROR.LLM_FAILED:
       return "Claude most nem válaszolt. Próbáld újra egy perc múlva.";
     case ERROR.QUOTA:
-      return "Mára elfogyott a keret: a háztartás elérte a napi generálási limitet. Holnap újra próbálhatod.";
+      return "Mára elfogyott a generálási keret. Holnap újra próbálhatod.";
     case ERROR.SIGNED_OUT:
       return "Lejárt a bejelentkezésed. Lépj be újra.";
     case ERROR.OFFLINE:

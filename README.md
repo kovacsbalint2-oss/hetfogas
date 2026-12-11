@@ -63,7 +63,7 @@ A modulok ebben a sorrendben épülnek egymásra (`src/js/`):
 | `server/security.js` | Jelszólenyomat (scrypt), munkamenet-azonosítók, sütik. |
 | `server/llm.js` | Anthropic Messages API és JSON kiolvasása a válaszból. |
 | `server/shared.js` | A kliens `domain.js` és `prompts.js` moduljait tölti be a szerveren, hogy a szabályok egy példányban létezzenek. |
-| `server/node-adapter.js` | Illesztés a Node HTTP-kéréseihez. |
+| `server/node-adapter.js` | Illesztés a Node HTTP-kéréseihez: törzsméret-korlát, a látogató címének megállapítása. |
 | `server/dev.js`, `server/fake-llm.js` | Helyi futtatás memóriabeli adatbázissal és utánzott modellel. |
 
 ### Biztonsági döntések
@@ -71,9 +71,12 @@ A modulok ebben a sorrendben épülnek egymásra (`src/js/`):
 - **Jelszó:** scrypt lenyomat saját sóval; legalább 10 karakter. Ismeretlen címnél is lefut az ellenőrzés munkája, hogy a válaszidő ne árulja el, létezik-e a fiók.
 - **Munkamenet:** véletlen azonosító `HttpOnly`, `Secure`, `SameSite=Lax` sütiben; az adatbázisban csak a lenyomata van; 30 nap után lejár.
 - **Módosító kérések:** egyedi fejléc és JSON tartalomtípus kell hozzájuk, CORS-engedély nincs, így más webhely nem tud a felhasználó nevében írni.
-- **Nyelvi modell:** a kliens csak szándékot és ellenőrzött adatot küld; a prompt a szerveren készül. A hívások háztartásonkénti napi keretbe számítanak.
-- **Tárolt állapot:** mentés előtt a szerver is ellenőrzi és normalizálja; ismeretlen mező nem kerül az adatbázisba.
-- **Korlátozás:** belépési és regisztrációs kísérletek címenként és IP-nként.
+- **Jelszócsere:** a többi eszköz munkamenetét megszünteti. A jelszót kérő műveletek (csere, fióktörlés) próbálkozásai bejelentkezve is korlátozottak.
+- **Nyelvi modell:** a kliens csak szándékot és ellenőrzött adatot küld; a prompt a szerveren készül, a válasz hossza szándékonként korlátozott, és a kliens csak a szándéknak megfelelő alakú, ellenőrzött választ kapja vissza. Három napi keret véd: háztartásonként, IP-címenként és az egész szolgáltatásra.
+- **Tárolt állapot:** mentés előtt a szerver is ellenőrzi és normalizálja; ismeretlen mező nem kerül az adatbázisba, a jövőbeli időbélyeget a szerver órájához köti, a méretkorlát a tárolt alakra is érvényes.
+- **Korlátozás:** a sikertelen belépések cím és IP-cím páronként számítanak, így a találgató kizáródik, a fiók gazdája máshonnan továbbra is beléphet; elosztott találgatás ellen címenkénti plafon is van. A számlálók kulcsai lenyomatok, nem tartalmaznak e-mail címet vagy IP-címet.
+- **Látogató címe:** a szerver csak a megnevezett, a tárhely által beállított fejlécből fogadja el (`TRUSTED_IP_HEADER`).
+- **Fiókváltás egy böngészőben:** a böngészőben tárolt mentés háztartáshoz kötött; kijelentkezéskor, lejárt munkamenetnél és másik háztartásba belépve törlődik, így nem írhatja felül másik háztartás hetét.
 
 ## Mire épít futás közben
 
@@ -97,8 +100,9 @@ Claude nélkül a mintahét, a hozzávalók, a rövid elkészítési lépések, 
 | Fájl | Mit ellenőriz |
 | --- | --- |
 | `tests/domain.test.js` | A tiszta logika egységtesztjei böngésző nélkül: alapkészlet-szűrés, összevonás, szabályok, bemenet-ellenőrzés, régi mentések betöltése, árszámítás, Kifli-válaszok, kosárlink. |
-| `tests/server.test.js` | A szerver memóriabeli PostgreSQL-lel és utánzott modellel: regisztráció, belépés, lejárat, kérésvédelem, korlátozás, háztartás és meghívó, állapot ellenőrzése, modellvégpontok és napi keret, fióktörlés. |
-| `tests/web.test.js` | A webes kliens és a szerver együtt jsdomban: generálás, megosztás a háztartás két tagja között, csere, beállítások, elfogyott keret. |
+| `tests/server.test.js` | A szerver memóriabeli PostgreSQL-lel és utánzott modellel: regisztráció, belépés, lejárat, kérésvédelem, korlátozás és kizárás, háztartás és meghívó cseréje, állapot ellenőrzése, modellvégpontok, a három napi keret, a modellválasz ellenőrzése, jelszócsere, fióktörlés. |
+| `tests/http.test.js` | A HTTP-illesztő valódi kérésekkel a saját gépen: útvonalak, hibás és túl nagy törzs, a látogató címének megállapítása. |
+| `tests/web.test.js` | A webes kliens és a szerver együtt jsdomban: generálás, megosztás a háztartás két tagja között, fiókváltás egy böngészőben, kijelentkezés, jelszócsere, csere, beállítások, elfogyott keret. |
 | `tests/app.test.js` | Az összeállított alkalmazás jsdomban, utánzott Claude-, Kifli- és megosztott-tár képességekkel: árak, kosár, elavulás, generálás újrakéréssel, csere, visszajelzés és fókusz, sérült mentés, megosztás, beállítások, HTML-befecskendezés elleni védelem. |
 | `tests/screenshots.py` | Képernyőképek az alkalmazásról és a bemutatkozó oldalról a `tests/out` mappába (Playwright). |
 
@@ -110,6 +114,7 @@ A tesztek nem hívnak valódi Kifli-, Claude- vagy Anthropic-szolgáltatást, é
 - A megosztott állapot egyetlen dokumentum; két eszköz egyidejű, ugyanarra a hétre vonatkozó módosításai közül az utolsó marad meg.
 - A hétnek nincs naptári dátuma: a napok hétfőtől vasárnapig állnak, a „Ma este” a mai nap szerinti helyet mutatja.
 - A tápértékek becslések; az ételképek kategóriánkénti rajzok.
-- Az önálló webalkalmazásban nincs elfelejtett-jelszó visszaállítás és e-mail-megerősítés.
+- Az önálló webalkalmazásban nincs elfelejtett-jelszó visszaállítás, e-mail-megerősítés és háztartástag-eltávolítás.
+- Az önálló webalkalmazást éles tárhelyen, valódi PostgreSQL-lel és valódi Anthropic-hívással még senki nem futtatta; az alapértelmezett modellnevek sincsenek éles hívással kipróbálva.
 - Az önálló webalkalmazásban nincs Kifli-bekötés.
 - Az adatkezelési tájékoztató tervezet, kitöltendő részekkel.

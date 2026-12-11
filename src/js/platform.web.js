@@ -22,13 +22,14 @@ const Api = (() => {
       throw new AppError(ERROR.OFFLINE);
     }
     if (response.status === 401) {
+      Platform.clearLocalData();
       window.location.assign(LOGIN_PATH);
       throw new AppError(ERROR.SIGNED_OUT);
     }
     const payload = response.status === 204 ? null : await response.json().catch(() => null);
     if (!response.ok) {
       const code = STATUS_CODES[response.status] || (payload && typeof payload.error === "string" ? payload.error : ERROR.LLM_FAILED);
-      throw new AppError(code, payload && typeof payload.message === "string" ? payload.message : "");
+      throw new AppError(code);
     }
     return payload;
   }
@@ -39,6 +40,37 @@ const Api = (() => {
     put: (path, body) => request("PUT", path, body),
     delete: (path, body) => request("DELETE", path, body ?? {}),
   };
+})();
+
+/* A böngészőben tárolt adatok a bejelentkezett háztartáshoz tartoznak. Ha ugyanabban a böngészőben másik fiók
+   (másik háztartás) lép be, a korábbi mentést eldobjuk, hogy ne jelenjen meg, és ne íródjon rá a másik háztartásra. */
+const Platform = (() => {
+  let me = null;
+
+  function clearLocalData() {
+    try {
+      for (const key of LOCAL_KEYS) localStorage.removeItem(key);
+    } catch {
+      // Tároló nélkül nincs mit törölni.
+    }
+  }
+
+  function claimLocalData(householdId) {
+    try {
+      if (localStorage.getItem(LOCAL_OWNER_KEY) !== householdId) clearLocalData();
+      localStorage.setItem(LOCAL_OWNER_KEY, householdId);
+    } catch {
+      // Tároló nélkül nincs korábbi mentés, amit össze lehetne keverni.
+    }
+  }
+
+  /* Az állapot betöltése előtt fut: megtudja, ki van bejelentkezve, és hozzárendeli a böngészős mentést. */
+  async function ready() {
+    me = await Api.get("/me");
+    claimLocalData(me.household.id);
+  }
+
+  return { clearLocalData, currentUser: () => me, ready };
 })();
 
 /* A megosztott tár itt a háztartás állapota a szerveren; ugyanazt a felületet adja, mint az artifact `db` képessége. */

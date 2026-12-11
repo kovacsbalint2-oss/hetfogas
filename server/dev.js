@@ -25,10 +25,15 @@ function createMemoryPool() {
 }
 
 function serveStatic(req, res) {
-  const pathname = decodeURIComponent(new URL(req.url, "http://localhost").pathname);
+  let pathname = "/";
+  try {
+    pathname = decodeURIComponent(new URL(req.url, "http://localhost").pathname);
+  } catch {
+    pathname = "/nincs-ilyen"; // értelmezhetetlen cím
+  }
   const relative = pathname.endsWith("/") ? pathname + "index.html" : pathname;
   const file = path.join(PUBLIC_DIR, path.normalize(relative));
-  if (!file.startsWith(PUBLIC_DIR) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+  if (!file.startsWith(PUBLIC_DIR + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
     res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
     res.end("Nincs ilyen oldal.");
     return;
@@ -43,13 +48,13 @@ function createDevServer() {
     ? createAnthropicLlm({ apiKey, models: { default: process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5", quick: process.env.ANTHROPIC_MODEL_QUICK || "claude-haiku-5-5" } })
     : createFakeLlm();
   const app = createApp({ repo: createRepo(createMemoryPool()), llm, config: { secureCookies: false } });
-  const api = createNodeHandler(app);
+  const api = createNodeHandler(app); // helyben nincs proxy: a kliens címe a kapcsolat címe
   return http.createServer((req, res) => (req.url.startsWith("/api/") ? api(req, res) : serveStatic(req, res)));
 }
 
 if (require.main === module) {
   writeAll();
-  createDevServer().listen(PORT, () => {
+  createDevServer().listen(PORT, "127.0.0.1", () => {
     console.log(`Hétfogás fejlesztői szerver: http://localhost:${PORT}`);
     console.log(process.env.ANTHROPIC_API_KEY ? "A valódi nyelvi modell válaszol." : "Utánzott nyelvi modell válaszol (nincs ANTHROPIC_API_KEY).");
   });

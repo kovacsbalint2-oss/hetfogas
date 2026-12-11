@@ -32,6 +32,11 @@ async function verifyPassword(password, stored) {
   }
 }
 
+/* Rövid, visszafejthetetlen jelölő számlálókulcsokhoz, hogy személyes adat (e-mail cím, IP-cím) ne kerüljön a számlálók közé. */
+function fingerprint(value) {
+  return crypto.createHash("sha256").update(String(value)).digest("hex").slice(0, 32);
+}
+
 function newSessionToken() {
   return crypto.randomBytes(32).toString("base64url");
 }
@@ -61,4 +66,4 @@ function readSessionToken(cookieHeader) {
   return null;
 }
 
-module.exports = { hashPassword, hashToken, newInviteCode, newSessionToken, readSessionToken, sessionCookie, verifyPassword };
+module.exports = { fingerprint, hashPassword, hashToken, newInviteCode, newSessionToken, readSessionToken, sessionCookie, verifyPassword };

@@ -16,7 +16,8 @@ const PASSWORD = "nagyon-titkos-jelszo";
 function setup({ config = {}, llm = createFakeLlm() } = {}) {
   const clock = { now: Date.UTC(2026, 11, 11, 9, 0, 0) };
   const pool = createMemoryPool();
-  const app = createApp({ repo: createRepo(pool), llm, now: () => clock.now, config: { secureCookies: true, ...config } });
+  const logged = [];
+  const app = createApp({ repo: createRepo(pool), llm, now: () => clock.now, config: { secureCookies: true, ...config }, log: (...parts) => logged.push(parts.join(" ")) });
 
   function browser(ip = "203.0.113.5") {
     let cookie = "";
@@ -44,7 +45,7 @@ function setup({ config = {}, llm = createFakeLlm() } = {}) {
     };
   }
 
-  return { app, browser, clock, llm, pool };
+  return { app, browser, clock, llm, logged, pool };
 }
 
 const validState = (change = () => {}) => {
@@ -71,7 +72,8 @@ test("regisztráció: fiók és háztartás jön létre, a süti biztonságos, a
 
   const me = await user.get("/me");
   assert.equal(me.status, 200);
-  assert.equal(me.body.household.members, 1);
+  assert.deepEqual(me.body.household.memberEmails, ["anna@pelda.hu"]);
+  assert.match(me.body.household.id, /^[0-9a-f-]{36}$/);
   assert.match(me.body.household.inviteCode, /^[A-Z2-9]{10}$/);
 });
 
@@ -80,6 +82,7 @@ test("regisztráció: hibás bemenet elutasítva", async () => {
   const user = browser();
   const attempt = (body) => user.post("/auth/register", body);
   assert.equal((await attempt({ email: "nem-email", password: PASSWORD, acceptedPrivacy: true })).body.error, "bad-email");
+  assert.equal((await attempt({ email: "a\u0000@b.hu", password: PASSWORD, acceptedPrivacy: true })).body.error, "bad-email", "vezérlőkarakter a címben");
   assert.equal((await attempt({ email: "a@b.hu", password: "rövid", acceptedPrivacy: true })).body.error, "bad-password");
   assert.equal((await attempt({ email: "a@b.hu", password: "x".repeat(300), acceptedPrivacy: true })).body.error, "bad-password");
   assert.equal((await attempt({ email: "a@b.hu", password: PASSWORD })).body.error, "privacy-not-accepted");
@@ -127,15 +130,37 @@ test("védelem: módosító kérés csak a saját fejlécünkkel és JSON-nal me
   assert.equal((await user.get("/me")).headers["Cache-Control"], "no-store");
 });
 
-test("korlátozás: túl sok belépési kísérlet után 429, az ablak lejárta után újra enged", async () => {
-  const { browser, clock } = setup({ config: { limits: { loginPerEmail: { max: 3, windowMs: 15 * 60 * 1000 } } } });
+test("korlátozás: a találgató címe kizáródik, de a fiók gazdája máshonnan továbbra is be tud lépni", async () => {
+  const { browser, clock } = setup({ config: { limits: { loginFailuresPerEmailAndIp: { max: 3, windowMs: 15 * 60 * 1000 } } } });
   await browser().register("anna@pelda.hu");
   const attacker = browser("198.51.100.9");
   for (let attempt = 0; attempt < 3; attempt += 1) assert.equal((await attacker.post("/auth/login", { email: "anna@pelda.hu", password: "rossz-jelszo-123" })).status, 401);
   const blocked = await attacker.post("/auth/login", { email: "anna@pelda.hu", password: PASSWORD });
-  assert.deepEqual([blocked.status, blocked.body.error], [429, "rate-limited"], "a jó jelszó sem megy át a korlát alatt");
+  assert.deepEqual([blocked.status, blocked.body.error], [429, "rate-limited"], "a találgató címéről a jó jelszó sem megy át");
+
+  const owner = browser("203.0.113.77");
+  assert.equal((await owner.post("/auth/login", { email: "anna@pelda.hu", password: PASSWORD })).status, 200, "a gazda másik címről belép");
+  for (let attempt = 0; attempt < 5; attempt += 1) assert.equal((await owner.post("/auth/login", { email: "anna@pelda.hu", password: PASSWORD })).status, 200, "a sikeres belépés nem fogyasztja a keretet");
+
   clock.now += 16 * 60 * 1000;
-  assert.equal((await attacker.post("/auth/login", { email: "anna@pelda.hu", password: PASSWORD })).status, 200);
+  assert.equal((await attacker.post("/auth/login", { email: "anna@pelda.hu", password: PASSWORD })).status, 200, "az ablak lejárta után újra enged");
+});
+
+test("korlátozás: elosztott találgatásnál a cím plafonja megállítja a próbálkozást", async () => {
+  const { browser } = setup({ config: { limits: { loginFailuresPerEmail: { max: 4, windowMs: 15 * 60 * 1000 } } } });
+  await browser().register("anna@pelda.hu");
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    assert.equal((await browser("198.51.100." + attempt).post("/auth/login", { email: "anna@pelda.hu", password: "rossz-jelszo-123" })).status, 401);
+  }
+  assert.equal((await browser("198.51.100.200").post("/auth/login", { email: "anna@pelda.hu", password: "rossz-jelszo-123" })).status, 429);
+});
+
+test("korlátozás: a számlálókban nincs e-mail cím vagy IP-cím", async () => {
+  const { browser, pool } = setup();
+  await browser("203.0.113.5").post("/auth/login", { email: "anna@pelda.hu", password: "rossz-jelszo-123" });
+  const keys = (await pool.query("SELECT key FROM usage_counters")).rows.map((row) => row.key).join(" ");
+  assert.ok(keys.length > 0);
+  assert.ok(!keys.includes("anna") && !keys.includes("203.0.113.5"), keys);
 });
 
 test("háztartás: meghívókóddal a pár ugyanazt az állapotot látja, idegen nem", async () => {
@@ -154,7 +179,7 @@ test("háztartás: meghívókóddal a pár ugyanazt az állapotot látja, idegen
   assert.equal((await anna.put("/state", { json: JSON.stringify(state) })).status, 204);
   assert.equal(JSON.parse((await bela.get("/state")).body.json).week.days[0].breakfast.name, "Anna reggelije");
   assert.equal((await stranger.get("/state")).body.json, null, "másik háztartás nem látja");
-  assert.equal((await anna.get("/me")).body.household.members, 2);
+  assert.deepEqual((await anna.get("/me")).body.household.memberEmails, ["anna@pelda.hu", "bela@pelda.hu"]);
   assert.equal((await browser().get("/state")).status, 401);
 });
 
@@ -218,7 +243,7 @@ test("nyelvi modell: a prompt a szerveren készül ellenőrzött bemenetből, be
 });
 
 test("nyelvi modell: napi keret háztartásonként, másnap újraindul; a modell hibája 502", async () => {
-  const failing = { askJson: async () => { throw new LlmError("nem megy"); } };
+  const failing = { askJson: async () => { throw new LlmError("HTTP 401"); } };
   const quota = { limits: { aiPerHousehold: { max: 2, windowMs: 24 * 3600 * 1000 } } };
   const { browser, clock } = setup({ config: quota });
   const anna = browser();
@@ -240,6 +265,140 @@ test("nyelvi modell: napi keret háztartásonként, másnap újraindul; a modell
   await user.register("anna@pelda.hu");
   const response = await user.post("/ai/steps", { meal });
   assert.deepEqual([response.status, response.body.error], [502, "llm-failed"]);
+  assert.ok(broken.logged.some((line) => line.includes("HTTP 401")), "az üzemeltető látja a modell hibáját");
+});
+
+test("nyelvi modell: a keret háztartásonként külön számol, és van az egész szolgáltatásra szóló napi plafon", async () => {
+  const meal = validState().week.days[0].dinner;
+  const perHousehold = setup({ config: { limits: { aiPerHousehold: { max: 1, windowMs: 24 * 3600 * 1000 } } } });
+  const anna = perHousehold.browser("203.0.113.1");
+  await anna.register("anna@pelda.hu");
+  const cili = perHousehold.browser("203.0.113.2");
+  await cili.register("cili@pelda.hu");
+  assert.equal((await anna.post("/ai/steps", { meal })).status, 200);
+  assert.equal((await anna.post("/ai/steps", { meal })).status, 429);
+  assert.equal((await cili.post("/ai/steps", { meal })).status, 200, "másik háztartás kerete érintetlen");
+
+  const global = setup({ config: { limits: { aiGlobal: { max: 2, windowMs: 24 * 3600 * 1000 } } } });
+  const users = [];
+  for (const [index, name] of ["a", "b", "c"].entries()) {
+    const user = global.browser("203.0.113." + (10 + index));
+    await user.register(name + "@pelda.hu");
+    users.push(user);
+  }
+  assert.equal((await users[0].post("/ai/steps", { meal })).status, 200);
+  assert.equal((await users[1].post("/ai/steps", { meal })).status, 200);
+  const capped = await users[2].post("/ai/steps", { meal });
+  assert.deepEqual([capped.status, capped.body.error], [429, "quota"], "a harmadik háztartást a közös plafon állítja meg");
+  assert.equal(global.llm.calls.length, 2, "a plafon felett nem megy hívás a modellhez");
+
+  const perIp = setup({ config: { limits: { aiPerIp: { max: 1, windowMs: 24 * 3600 * 1000 } } } });
+  const first = perIp.browser("198.51.100.1");
+  await first.register("egy@pelda.hu");
+  const second = perIp.browser("198.51.100.1");
+  await second.register("ketto@pelda.hu");
+  assert.equal((await first.post("/ai/steps", { meal })).status, 200);
+  assert.equal((await second.post("/ai/steps", { meal })).status, 429, "ugyanarról a címről új fiók nem kap új keretet");
+});
+
+test("nyelvi modell: a kliens csak a szándéknak megfelelő, ellenőrzött választ kapja vissza", async () => {
+  const answers = [];
+  const llm = { calls: [], askJson: async (prompt, options) => { llm.calls.push(options); return answers.shift(); } };
+  const { browser } = setup({ llm });
+  const user = browser();
+  await user.register("anna@pelda.hu");
+  const meal = validState().week.days[0].dinner;
+
+  answers.push({ essay: "Itt egy hosszú esszé bármiről.", days: "nem tömb" });
+  assert.equal((await user.post("/ai/week", { state: validState() })).body.result, null, "nem étrend alakú válasz nem megy át");
+  assert.equal(llm.calls.at(-1).maxTokens, 8000);
+
+  answers.push({ ...meal, name: "Jó étel", secret: "bármi", ingredients: [{ name: "rizs", quantity: 200, unit: "g", note: "extra" }] });
+  const overTheWire = (response) => JSON.parse(JSON.stringify(response.body.result)); // a válasz a valóságban JSON-ként megy ki
+  const swapped = overTheWire(await user.post("/ai/swap", { state: validState(), dayIndex: 0, slot: "dinner" }));
+  assert.equal(swapped.name, "Jó étel");
+  assert.equal(swapped.secret, undefined);
+  assert.deepEqual(swapped.ingredients, [{ name: "rizs", quantity: 200, unit: "g" }]);
+
+  answers.push({ text: "szabad szöveg" });
+  assert.deepEqual(overTheWire(await user.post("/ai/steps", { meal })), { steps: [] });
+  assert.deepEqual([llm.calls.at(-1).tier, llm.calls.at(-1).maxTokens], ["quick", 800]);
+
+  answers.push([{ index: 0, kcal: 400, protein: 20, carbs: 40, fat: 10, fibre: 5, x: 1 }, { index: 5, kcal: 400, protein: 1, carbs: 1, fat: 1, fibre: 1 }, { index: 0, kcal: 99999999 }, "szöveg"]);
+  assert.deepEqual(overTheWire(await user.post("/ai/nutrition", { meals: [meal], settings: {} })), [{ index: 0, kcal: 400, protein: 20, carbs: 40, fat: 10, fibre: 5 }]);
+});
+
+test("állapot mentése: jövőbeli időbélyeget a szerver órájához köt, és a tárolt alak méretét is ellenőrzi", async () => {
+  // Régi, rövid mezőnevű állapot: a bemenet belefér a korlátba, de a normalizált alak nagyobb lenne nála.
+  const week = validState().week;
+  const short = (meal) => ({ name: meal.name, min: meal.minutes, cat: meal.category, ing: new Array(30).fill(0).map((_, index) => ({ n: "hozzávaló " + index, q: 1, u: "g" })) });
+  const text = JSON.stringify({ week: { days: week.days.map((day) => ({ b: short(day.breakfast), d: short(day.dinner) })) } });
+  const maxStateBytes = Buffer.byteLength(text) + 200;
+
+  const { browser, clock } = setup({ config: { maxStateBytes } });
+  const user = browser();
+  await user.register("anna@pelda.hu");
+  assert.equal((await user.put("/state", { json: JSON.stringify(validState((draft) => (draft.updatedAt = Number.MAX_SAFE_INTEGER))) })).status, 204);
+  const stored = JSON.parse((await user.get("/state")).body.json);
+  assert.ok(stored.updatedAt <= clock.now + 5 * 60 * 1000, "a mérgezett időbélyeg nem tárolódik");
+
+  assert.equal((await user.put("/state", { json: text })).status, 413, "a tárolt alak túl nagy lenne");
+});
+
+test("fiók: jelszócsere után a többi eszközön megszűnik a munkamenet, a mostani megmarad", async () => {
+  const { browser } = setup();
+  const laptop = browser();
+  await laptop.register("anna@pelda.hu");
+  const phone = browser();
+  await phone.post("/auth/login", { email: "anna@pelda.hu", password: PASSWORD });
+  assert.equal((await phone.get("/me")).status, 200);
+
+  const newPassword = "meg-titkosabb-jelszo";
+  assert.equal((await laptop.post("/account/password", { currentPassword: "rossz-jelszo-123", newPassword })).status, 403);
+  assert.equal((await laptop.post("/account/password", { currentPassword: PASSWORD, newPassword: "rövid" })).status, 400);
+  assert.equal((await laptop.post("/account/password", { currentPassword: PASSWORD, newPassword })).status, 204);
+  assert.equal((await laptop.get("/me")).status, 200, "a mostani eszköz bejelentkezve marad");
+  assert.equal((await phone.get("/me")).status, 401, "a másik eszköz kijelentkezett");
+  assert.equal((await browser().post("/auth/login", { email: "anna@pelda.hu", password: PASSWORD })).status, 401, "a régi jelszó már nem jó");
+  assert.equal((await browser().post("/auth/login", { email: "anna@pelda.hu", password: newPassword })).status, 200);
+});
+
+test("fiók: a jelszóellenőrzés bejelentkezve is korlátozott; törlés után a másik eszköz is kijelentkezik", async () => {
+  const { browser } = setup({ config: { limits: { passwordChecksPerUser: { max: 3, windowMs: 15 * 60 * 1000 } } } });
+  const laptop = browser();
+  await laptop.register("anna@pelda.hu");
+  const phone = browser();
+  await phone.post("/auth/login", { email: "anna@pelda.hu", password: PASSWORD });
+  for (let attempt = 0; attempt < 3; attempt += 1) assert.equal((await laptop.delete("/account", { password: "rossz-jelszo-" + attempt })).status, 403);
+  assert.equal((await laptop.delete("/account", { password: PASSWORD })).status, 429, "a találgatás megáll");
+
+  const other = setup();
+  const first = other.browser();
+  await first.register("bela@pelda.hu");
+  const second = other.browser();
+  await second.post("/auth/login", { email: "bela@pelda.hu", password: PASSWORD });
+  assert.equal((await first.delete("/account", { password: PASSWORD })).status, 204);
+  assert.equal((await second.get("/me")).status, 401);
+});
+
+test("háztartás: új meghívókód után a régi nem érvényes", async () => {
+  const { browser } = setup();
+  const anna = browser();
+  await anna.register("anna@pelda.hu");
+  const oldCode = (await anna.get("/me")).body.household.inviteCode;
+  const rotated = await anna.post("/household/invite");
+  assert.equal(rotated.status, 200);
+  assert.notEqual(rotated.body.inviteCode, oldCode);
+  assert.equal((await browser().register("regi@pelda.hu", { inviteCode: oldCode })).body.error, "bad-invite");
+  assert.equal((await browser().register("uj@pelda.hu", { inviteCode: rotated.body.inviteCode })).status, 201);
+});
+
+test("korlátozás: egy címről csak korlátozott számú regisztráció megy át", async () => {
+  const { browser } = setup({ config: { limits: { registerPerIp: { max: 2, windowMs: 3600 * 1000 } } } });
+  assert.equal((await browser("198.51.100.3").register("a@pelda.hu")).status, 201);
+  assert.equal((await browser("198.51.100.3").register("b@pelda.hu")).status, 201);
+  assert.equal((await browser("198.51.100.3").register("c@pelda.hu")).status, 429);
+  assert.equal((await browser("198.51.100.4").register("c@pelda.hu")).status, 201);
 });
 
 test("fiók törlése: jelszó kell hozzá; az utolsó taggal a háztartás adatai is törlődnek", async () => {

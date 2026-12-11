@@ -7,6 +7,8 @@ const { createRepo } = require("../server/repo.js");
 const { createAnthropicLlm } = require("../server/llm.js");
 const { createNodeHandler } = require("../server/node-adapter.js");
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 function requireEnv(name) {
   const value = process.env[name];
   if (!value) throw new Error(`Hiányzó környezeti változó: ${name}`);
@@ -18,6 +20,8 @@ let handler;
 function getHandler() {
   if (!handler) {
     const pool = new Pool({ connectionString: requireEnv("DATABASE_URL"), max: 3 });
+    // Egy tétlen kapcsolat megszakadása kiszolgáló nélküli környezetben gyakori; kezelő nélkül leállítaná a folyamatot.
+    pool.on("error", (error) => console.error("Adatbázis-kapcsolati hiba:", error.message));
     const llm = createAnthropicLlm({
       apiKey: requireEnv("ANTHROPIC_API_KEY"),
       models: {
@@ -25,9 +29,14 @@ function getHandler() {
         quick: process.env.ANTHROPIC_MODEL_QUICK || "claude-haiku-5-5",
       },
     });
-    const dailyAiLimit = Number(process.env.AI_DAILY_LIMIT);
-    const config = Number.isInteger(dailyAiLimit) && dailyAiLimit > 0 ? { limits: { aiPerHousehold: { max: dailyAiLimit, windowMs: 24 * 60 * 60 * 1000 } } } : {};
-    handler = createNodeHandler(createApp({ repo: createRepo(pool), llm, config }));
+    const limits = {};
+    for (const [name, variable] of [["aiPerHousehold", "AI_DAILY_LIMIT"], ["aiGlobal", "AI_GLOBAL_DAILY_LIMIT"]]) {
+      const max = Number(process.env[variable]);
+      if (Number.isInteger(max) && max > 0) limits[name] = { max, windowMs: DAY_MS };
+    }
+    // A Vercel a saját proxyja mögött futtatja a függvényt, és ezt a fejlécet maga állítja be. Más tárhelyen állítsd át vagy hagyd üresen.
+    const ipHeader = (process.env.TRUSTED_IP_HEADER ?? "x-forwarded-for").toLowerCase() || null;
+    handler = createNodeHandler(createApp({ repo: createRepo(pool), llm, config: { limits } }), { ipHeader });
   }
   return handler;
 }

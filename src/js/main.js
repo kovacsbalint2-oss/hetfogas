@@ -55,8 +55,16 @@ function start() {
   bindEvents();
   Views.showView(Ui.view);
   Views.renderAll();
-  Store.boot(); // a megosztott tár válaszára nem várunk: a böngészős mentés azonnal látszik
-  Actions.ensureNutrition();
+  // Előbb a környezet azonosítja a felhasználót (a weben: kié a böngészős mentés), csak utána töltünk be állapotot.
+  // A megosztott tár válaszára nem várunk: a böngészős mentés azonnal látszik.
+  Platform.ready()
+    .then(() => {
+      Store.boot();
+      Actions.ensureNutrition();
+    })
+    .catch(() => {
+      // A weben ilyenkor a platform már a belépő oldalra irányított, vagy a szerver nem érhető el: marad a mintahét.
+    });
 }
 
 /* A tesztek ezen keresztül érik el a tiszta logikát és az állapotot. */

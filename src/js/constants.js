@@ -57,6 +57,10 @@ const LIMITS = {
   nameLength: 160,
   textLength: 600,
   steps: 12,
+  storedNames: 500,
+  checkedItems: 500,
+  pricedItems: 300,
+  signatureLength: 20000,
 };
 
 const DEFAULT_SETTINGS = {
@@ -86,4 +90,7 @@ const STATE_VERSION = 2;
 const LOCAL_STATE_KEY = "menu-state";
 const LOCAL_CART_KEY = "hetfogas-carted";
 const LOCAL_SYNC_KEY = "hetfogas-synced-at";
+const LOCAL_OWNER_KEY = "hetfogas-owner";
+/* Minden, amit az alkalmazás a böngészőben tárol. Fiókváltáskor és kijelentkezéskor ezek törlődnek. */
+const LOCAL_KEYS = [LOCAL_STATE_KEY, LOCAL_CART_KEY, LOCAL_SYNC_KEY, LOCAL_OWNER_KEY];
 const SHARED_STATE_PATH = "app/state";

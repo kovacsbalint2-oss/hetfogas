@@ -2,7 +2,7 @@
 
 const API_URL = "https://api.anthropic.com/v1/messages";
 const API_VERSION = "2023-06-01";
-const MAX_OUTPUT_TOKENS = 8000;
+const DEFAULT_MAX_TOKENS = 2000;
 const REQUEST_TIMEOUT_MS = 55000;
 
 class LlmError extends Error {}
@@ -29,21 +29,21 @@ function extractJson(text) {
 }
 
 function createAnthropicLlm({ apiKey, models, fetchImpl = fetch }) {
-  /* `tier`: "default" vagy "quick" (rövid, olcsó kérésekhez). */
-  async function askJson(prompt, tier = "default") {
-    let response;
+  /* `tier`: "default" vagy "quick" (rövid, olcsó kérésekhez); `maxTokens`: a válasz felső korlátja, ami a költséget is korlátozza. */
+  async function askJson(prompt, { tier = "default", maxTokens = DEFAULT_MAX_TOKENS } = {}) {
+    let body;
     try {
-      response = await fetchImpl(API_URL, {
+      const response = await fetchImpl(API_URL, {
         method: "POST",
         headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": API_VERSION },
-        body: JSON.stringify({ model: models[tier] || models.default, max_tokens: MAX_OUTPUT_TOKENS, messages: [{ role: "user", content: prompt }] }),
+        body: JSON.stringify({ model: models[tier] || models.default, max_tokens: maxTokens, messages: [{ role: "user", content: prompt }] }),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
-    } catch {
-      throw new LlmError("A modell nem érhető el.");
+      if (!response.ok) throw new LlmError("A modell hibát adott: HTTP " + response.status);
+      body = await response.json();
+    } catch (error) {
+      throw error instanceof LlmError ? error : new LlmError("A modell nem érhető el: " + (error && error.name ? error.name : "ismeretlen hiba"));
     }
-    if (!response.ok) throw new LlmError("A modell hibát adott: " + response.status);
-    const body = await response.json();
     const text = (Array.isArray(body.content) ? body.content : [])
       .filter((block) => block && block.type === "text")
       .map((block) => block.text)

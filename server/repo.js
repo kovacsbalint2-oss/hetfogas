@@ -19,12 +19,16 @@ function createRepo(pool) {
       await client.query("BEGIN");
       const result = await work(client);
       await client.query("COMMIT");
+      client.release();
       return result;
     } catch (error) {
-      await client.query("ROLLBACK");
+      // Ha a visszagörgetés is hibázik, a kapcsolat használhatatlan: nem adjuk vissza a készletbe, és az eredeti hibát dobjuk tovább.
+      const rollbackFailed = await client.query("ROLLBACK").then(
+        () => false,
+        () => true
+      );
+      client.release(rollbackFailed ? error : undefined);
       throw error;
-    } finally {
-      client.release();
     }
   }
 
@@ -39,7 +43,8 @@ function createRepo(pool) {
 
       let householdId;
       if (inviteCode) {
-        const household = await client.query("SELECT id FROM households WHERE invite_code = $1", [inviteCode]);
+        // A háztartás sorát zároljuk, hogy két egyidejű csatlakozás ne léphesse túl a létszámkorlátot.
+        const household = await client.query("SELECT id FROM households WHERE invite_code = $1 FOR UPDATE", [inviteCode]);
         if (!household.rows.length) throw new RepoError("bad-invite");
         householdId = household.rows[0].id;
         const members = await client.query("SELECT count(*) AS n FROM users WHERE household_id = $1", [householdId]);
@@ -51,7 +56,10 @@ function createRepo(pool) {
 
       const id = crypto.randomUUID();
       try {
-        await client.query("INSERT INTO users (id, email, password_hash, household_id, created_at) VALUES ($1, $2, $3, $4, $5)", [id, email, passwordHash, householdId, now]);
+        await client.query(
+          "INSERT INTO users (id, email, password_hash, household_id, privacy_accepted_at, created_at) VALUES ($1, $2, $3, $4, $5, $5)",
+          [id, email, passwordHash, householdId, now]
+        );
       } catch (error) {
         if (error && error.code === "23505") throw new RepoError("email-taken"); // egyidejű regisztráció ugyanazzal a címmel
         throw error;
@@ -84,8 +92,20 @@ function createRepo(pool) {
   async function getHousehold(householdId) {
     const household = (await pool.query("SELECT invite_code, state_json FROM households WHERE id = $1", [householdId])).rows[0];
     if (!household) return null;
-    const members = await pool.query("SELECT count(*) AS n FROM users WHERE household_id = $1", [householdId]);
-    return { inviteCode: household.invite_code, stateJson: household.state_json, members: Number(members.rows[0].n) };
+    const members = await pool.query("SELECT email FROM users WHERE household_id = $1 ORDER BY created_at, email", [householdId]);
+    return { id: householdId, inviteCode: household.invite_code, stateJson: household.state_json, memberEmails: members.rows.map((row) => row.email) };
+  }
+
+  async function setInviteCode(householdId, inviteCode) {
+    await pool.query("UPDATE households SET invite_code = $1 WHERE id = $2", [inviteCode, householdId]);
+  }
+
+  /* Új jelszó beállítása; a megadott munkameneten kívül a felhasználó minden más munkamenete megszűnik. */
+  function changePassword(userId, passwordHash, keepTokenHash) {
+    return inTransaction(async (client) => {
+      await client.query("UPDATE users SET password_hash = $1 WHERE id = $2", [passwordHash, userId]);
+      await client.query("DELETE FROM sessions WHERE user_id = $1 AND token_hash <> $2", [userId, keepTokenHash]);
+    });
   }
 
   async function saveState(householdId, stateJson, now) {
@@ -121,7 +141,7 @@ function createRepo(pool) {
     });
   }
 
-  return { createSession, createUser, deleteExpired, deleteSession, deleteUser, findUserByEmail, findUserBySession, getHousehold, incrementCounter, readCounter, saveState };
+  return { changePassword, setInviteCode, createSession, createUser, deleteExpired, deleteSession, deleteUser, findUserByEmail, findUserBySession, getHousehold, incrementCounter, readCounter, saveState };
 }
 
 module.exports = { MAX_HOUSEHOLD_MEMBERS, RepoError, createRepo };

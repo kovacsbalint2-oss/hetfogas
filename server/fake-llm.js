@@ -35,8 +35,8 @@ function createFakeLlm() {
 
   return {
     calls,
-    askJson: async (prompt, tier = "default") => {
-      calls.push({ prompt, tier });
+    askJson: async (prompt, { tier = "default", maxTokens } = {}) => {
+      calls.push({ prompt, tier, maxTokens });
       return answer(prompt);
     },
   };

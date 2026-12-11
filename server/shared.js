@@ -12,4 +12,5 @@ const EXPORTS = "({ Domain, Prompts, SLOTS, DAYS_IN_WEEK, LIMITS })";
 
 const source = MODULES.map((name) => fs.readFileSync(path.join(SOURCE_DIR, name), "utf8")).join("\n");
 
-module.exports = vm.runInNewContext(`${source}\n${EXPORTS};`, { URL }, { filename: "shared-core.js" });
+// Szigorú módban, ahogy a böngészős csomagban is futnak.
+module.exports = vm.runInNewContext(`"use strict";\n${source}\n${EXPORTS};`, { URL }, { filename: "shared-core.js" });

@@ -200,11 +200,19 @@ dialog[open]{animation:up .3s cubic-bezier(.2,.8,.2,1)}
   <section class="account" id="account" hidden>
     <h3 class="account-title">Fiók és háztartás</h3>
     <p id="account-email"></p>
+    <p id="account-members"></p>
     <p id="account-invite"></p>
     <p class="muted" id="account-quota"></p>
     <div class="row">
       <button class="btn small" type="button" id="logout">Kijelentkezés</button>
+      <button class="btn small quiet" type="button" id="rotate-invite">Új meghívókód</button>
+      <button class="btn small quiet" type="button" id="change-password">Jelszócsere</button>
       <button class="btn small quiet" type="button" id="delete-account">Fiók törlése</button>
+    </div>
+    <div id="password-form" hidden>
+      <label class="field"><span>Jelenlegi jelszó</span><input id="current-password" type="password" autocomplete="current-password"></label>
+      <label class="field"><span>Új jelszó</span><input id="new-password" type="password" autocomplete="new-password"><small>Legalább 10 karakter. A többi eszközödön újra be kell majd lépned.</small></label>
+      <button class="btn small" type="button" id="password-save">Jelszó mentése</button>
     </div>
     <div id="delete-confirm" hidden>
       <label class="field"><span>A törléshez írd be a jelszavad</span><input id="delete-password" type="password" autocomplete="current-password"></label>
@@ -289,6 +297,10 @@ const LIMITS = {
   nameLength: 160,
   textLength: 600,
   steps: 12,
+  storedNames: 500,
+  checkedItems: 500,
+  pricedItems: 300,
+  signatureLength: 20000,
 };
 
 const DEFAULT_SETTINGS = {
@@ -318,6 +330,9 @@ const STATE_VERSION = 2;
 const LOCAL_STATE_KEY = "menu-state";
 const LOCAL_CART_KEY = "hetfogas-carted";
 const LOCAL_SYNC_KEY = "hetfogas-synced-at";
+const LOCAL_OWNER_KEY = "hetfogas-owner";
+/* Minden, amit az alkalmazás a böngészőben tárol. Fiókváltáskor és kijelentkezéskor ezek törlődnek. */
+const LOCAL_KEYS = [LOCAL_STATE_KEY, LOCAL_CART_KEY, LOCAL_SYNC_KEY, LOCAL_OWNER_KEY];
 const SHARED_STATE_PATH = "app/state";
 
 // ===== sample-week.js =====
@@ -1174,7 +1189,7 @@ const Domain = (() => {
   function parsePriceMap(raw) {
     const map = {};
     if (!raw || typeof raw !== "object") return map;
-    for (const [key, entry] of Object.entries(raw)) {
+    for (const [key, entry] of Object.entries(raw).slice(0, LIMITS.pricedItems)) {
       if (!entry || typeof entry !== "object") continue;
       const id = numberInRange(entry.id, 1, Number.MAX_SAFE_INTEGER);
       const price = numberInRange(entry.price, 0.01, LIMITS.budget);
@@ -1199,19 +1214,20 @@ const Domain = (() => {
     if (!Object.keys(map).length) return null;
     return {
       fetchedAt: numberInRange(raw.fetchedAt ?? raw.at, 0, Number.MAX_SAFE_INTEGER) || 0,
-      signature: typeof (raw.signature ?? raw.sig) === "string" ? raw.signature ?? raw.sig : "",
+      signature: typeof (raw.signature ?? raw.sig) === "string" ? (raw.signature ?? raw.sig).slice(0, LIMITS.signatureLength) : "",
       map,
     };
   }
 
   function parseNameList(raw) {
-    return Array.isArray(raw) ? [...new Set(raw.map((name) => cleanText(name, LIMITS.nameLength)).filter(Boolean))] : [];
+    // A legutóbbi bejegyzések maradnak meg, hogy a lista ne nőhessen korlátlanul.
+    return Array.isArray(raw) ? [...new Set(raw.map((name) => cleanText(name, LIMITS.nameLength)).filter(Boolean))].slice(-LIMITS.storedNames) : [];
   }
 
   function parseCheckedItems(raw) {
     const checked = {};
     if (raw && typeof raw === "object") {
-      for (const [key, value] of Object.entries(raw)) if (value === true) checked[key] = true;
+      for (const [key, value] of Object.entries(raw).slice(0, LIMITS.checkedItems)) if (value === true) checked[key.slice(0, LIMITS.nameLength + 16)] = true;
     }
     return checked;
   }
@@ -1559,7 +1575,7 @@ function describeError(error, { cartWrite = false } = {}) {
     case ERROR.LLM_FAILED:
       return "Claude most nem válaszolt. Próbáld újra egy perc múlva.";
     case ERROR.QUOTA:
-      return "Mára elfogyott a keret: a háztartás elérte a napi generálási limitet. Holnap újra próbálhatod.";
+      return "Mára elfogyott a generálási keret. Holnap újra próbálhatod.";
     case ERROR.SIGNED_OUT:
       return "Lejárt a bejelentkezésed. Lépj be újra.";
     case ERROR.OFFLINE:
@@ -1724,6 +1740,9 @@ const Prompts = (() => {
 
 const FEATURES = { kifli: true, account: false };
 
+/* Az artifactban nincs bejelentkezés: a böngészős mentés azé, aki az oldalt nézi. */
+const Platform = { ready: () => Promise.resolve() };
+
 const Capabilities = (() => {
   const cache = new Map();
 
@@ -1820,7 +1839,7 @@ const Kifli = (() => {
 const Store = (() => {
   let state = Domain.defaultState();
   let sharedDb = null;
-  let syncedAt = readSyncedAt();
+  let syncedAt = 0;
   let firstSyncDone = false;
   let forceNextWrite = false;
   let flushScheduled = false;
@@ -1939,10 +1958,14 @@ const Store = (() => {
       notify("remote");
       return;
     }
-    const snapshot = state;
-    await sharedDb.doc(SHARED_STATE_PATH).set({ json: JSON.stringify(snapshot) });
+    // Az állapotot és az időbélyegét az írás előtt rögzítjük: ha írás közben újabb módosítás történik,
+    // az nem számíthat kiírtnak, különben sosem kerülne a megosztott tárba.
+    const writtenAt = state.updatedAt;
+    const payload = JSON.stringify(state);
+    await sharedDb.doc(SHARED_STATE_PATH).set({ json: payload });
     forceNextWrite = false;
-    setSyncedAt(snapshot.updatedAt);
+    setSyncedAt(writtenAt);
+    if (hasUnsyncedChanges()) scheduleSync();
   }
 
   /* Sorba állított művelet a megosztott tárral; a hibája látszik a felületen, a siker törli a jelzést. */
@@ -1986,6 +2009,7 @@ const Store = (() => {
 
   /* Indulás: böngészős mentés azonnal, a megosztott tár akkor, amikor a futtatókörnyezet válaszol. */
   async function boot() {
+    syncedAt = readSyncedAt();
     const local = readLocal();
     if (local) {
       state = local;
@@ -2835,8 +2859,16 @@ function start() {
   bindEvents();
   Views.showView(Ui.view);
   Views.renderAll();
-  Store.boot(); // a megosztott tár válaszára nem várunk: a böngészős mentés azonnal látszik
-  Actions.ensureNutrition();
+  // Előbb a környezet azonosítja a felhasználót (a weben: kié a böngészős mentés), csak utána töltünk be állapotot.
+  // A megosztott tár válaszára nem várunk: a böngészős mentés azonnal látszik.
+  Platform.ready()
+    .then(() => {
+      Store.boot();
+      Actions.ensureNutrition();
+    })
+    .catch(() => {
+      // A weben ilyenkor a platform már a belépő oldalra irányított, vagy a szerver nem érhető el: marad a mintahét.
+    });
 }
 
 /* A tesztek ezen keresztül érik el a tiszta logikát és az állapotot. */

@@ -101,11 +101,19 @@
   <section class="account" id="account" hidden>
     <h3 class="account-title">Fiók és háztartás</h3>
     <p id="account-email"></p>
+    <p id="account-members"></p>
     <p id="account-invite"></p>
     <p class="muted" id="account-quota"></p>
     <div class="row">
       <button class="btn small" type="button" id="logout">Kijelentkezés</button>
+      <button class="btn small quiet" type="button" id="rotate-invite">Új meghívókód</button>
+      <button class="btn small quiet" type="button" id="change-password">Jelszócsere</button>
       <button class="btn small quiet" type="button" id="delete-account">Fiók törlése</button>
+    </div>
+    <div id="password-form" hidden>
+      <label class="field"><span>Jelenlegi jelszó</span><input id="current-password" type="password" autocomplete="current-password"></label>
+      <label class="field"><span>Új jelszó</span><input id="new-password" type="password" autocomplete="new-password"><small>Legalább 10 karakter. A többi eszközödön újra be kell majd lépned.</small></label>
+      <button class="btn small" type="button" id="password-save">Jelszó mentése</button>
     </div>
     <div id="delete-confirm" hidden>
       <label class="field"><span>A törléshez írd be a jelszavad</span><input id="delete-password" type="password" autocomplete="current-password"></label>
