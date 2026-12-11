@@ -12,7 +12,7 @@ const HEADERS = { "content-type": "application/json", "x-hetfogas": "1" };
 
 async function withServer(options, run) {
   const { config = {}, adapter = {}, wrap = (handler) => handler } = options;
-  const app = createApp({ repo: createRepo(createMemoryPool()), llm: createFakeLlm(), config: { secureCookies: false, ...config }, log: () => {} });
+  const app = createApp({ repo: createRepo(createMemoryPool()), llm: createFakeLlm(), config: { secureCookies: false, counterSecret: "teszt-kulcs", ...config }, log: () => {} });
   const server = http.createServer(wrap(createNodeHandler(app, adapter)));
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const base = `http://127.0.0.1:${server.address().port}`;

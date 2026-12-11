@@ -2,6 +2,7 @@
    Anthropic-kulcs nélkül utánzott modell válaszol (a mintahét egy változatát adja), így semmi nem kerül pénzbe.
    Használat: npm run dev */
 
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const http = require("node:http");
 const path = require("node:path");
@@ -15,7 +16,9 @@ const { writeAll } = require("../build.js");
 
 const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC_DIR = path.join(__dirname, "..", "public");
-const CONTENT_TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".png": "image/png", ".svg": "image/svg+xml" };
+const CONTENT_TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".png": "image/png", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8" };
+// Ugyanazok a biztonsági fejlécek, mint élesben, hogy a tartalombiztonsági szabály hibái már helyben kiderüljenek.
+const SECURITY_HEADERS = Object.fromEntries(require("../vercel.json").headers[0].headers.map((header) => [header.key, header.value]));
 
 function createMemoryPool() {
   const db = newDb();
@@ -34,11 +37,11 @@ function serveStatic(req, res) {
   const relative = pathname.endsWith("/") ? pathname + "index.html" : pathname;
   const file = path.join(PUBLIC_DIR, path.normalize(relative));
   if (!file.startsWith(PUBLIC_DIR + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
-    res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+    res.writeHead(404, { ...SECURITY_HEADERS, "Content-Type": "text/plain; charset=utf-8" });
     res.end("Nincs ilyen oldal.");
     return;
   }
-  res.writeHead(200, { "Content-Type": CONTENT_TYPES[path.extname(file)] || "application/octet-stream" });
+  res.writeHead(200, { ...SECURITY_HEADERS, "Content-Type": CONTENT_TYPES[path.extname(file)] || "application/octet-stream" });
   fs.createReadStream(file).pipe(res);
 }
 
@@ -47,7 +50,7 @@ function createDevServer() {
   const llm = apiKey
     ? createAnthropicLlm({ apiKey, models: { default: process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5", quick: process.env.ANTHROPIC_MODEL_QUICK || "claude-haiku-5-5" } })
     : createFakeLlm();
-  const app = createApp({ repo: createRepo(createMemoryPool()), llm, config: { secureCookies: false } });
+  const app = createApp({ repo: createRepo(createMemoryPool()), llm, config: { secureCookies: false, counterSecret: crypto.randomBytes(32).toString("hex") } });
   const api = createNodeHandler(app); // helyben nincs proxy: a kliens címe a kapcsolat címe
   return http.createServer((req, res) => (req.url.startsWith("/api/") ? api(req, res) : serveStatic(req, res)));
 }

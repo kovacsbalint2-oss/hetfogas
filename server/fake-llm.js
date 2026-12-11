@@ -1,6 +1,6 @@
 /* Utánzott nyelvi modell helyi futtatáshoz és tesztekhez: a prompt fajtája alapján érvényes, előre megírt választ ad. */
 
-const { Domain } = require("./shared.js");
+const { Domain, SLOT_LABEL } = require("./shared.js");
 
 function createFakeLlm() {
   const calls = [];
@@ -16,7 +16,16 @@ function createFakeLlm() {
     return { days };
   }
 
+  /* A hét egyik fele: a két felet a szerver külön kéri, ezért étkezésenként számoljuk a változatokat. */
+  const partNumbers = { breakfast: 0, dinner: 0 };
+  function weekPart(slot) {
+    partNumbers[slot] += 1;
+    const days = JSON.parse(JSON.stringify(Domain.defaultState().week.days));
+    return { meals: days.map((day) => ({ ...day[slot], name: `${day[slot].name} (${partNumbers[slot]}. változat)` })) };
+  }
+
   function answer(prompt) {
+    if (prompt.includes("Állíts össze egy hétre 7 ételt")) return weekPart(prompt.includes("Étkezés: " + SLOT_LABEL.dinner) ? "dinner" : "breakfast");
     if (prompt.includes("heti étrendet")) return week();
     if (prompt.includes("Javasolj egy másik ételt")) {
       const meal = JSON.parse(JSON.stringify(Domain.defaultState().week.days[2].dinner));

@@ -33,7 +33,8 @@ Az ingyenes szintek feltételei változnak: élesítés előtt nézd meg az aktu
 | `ANTHROPIC_MODEL` | nem | A fő modell (alapérték: `claude-sonnet-5-5`) |
 | `ANTHROPIC_MODEL_QUICK` | nem | A rövid kérések modellje (alapérték: `claude-haiku-5-5`) |
 | `AI_DAILY_LIMIT` | nem | Napi modellhívás háztartásonként (alapérték: 40) |
-| `AI_GLOBAL_DAILY_LIMIT` | nem | Napi modellhívás az egész szolgáltatásra (alapérték: 2000). Ez a költségplafon: ennél több hívás egy nap alatt nem megy ki, akárhány fiók van. |
+| `AI_GLOBAL_DAILY_LIMIT` | nem | Napi generálás az egész szolgáltatásra (alapérték: 2000). Ez a költségplafon, akárhány fiók van. Egy új hét egy generálásnak számít, de két modellhívás (reggelik és vacsorák külön). |
+| `COUNTER_SECRET` | nem | A korlátozások számlálókulcsainak titkos kulcsa. Ha nincs megadva, az adatbázis címéből származik. |
 | `TRUSTED_IP_HEADER` | nem | Melyik fejlécből vegye a szerver a látogató IP-címét (alapérték: `x-forwarded-for`, ez a Vercelen megbízható). Más tárhelyen azt a fejlécet add meg, amelyet a szolgáltató maga állít be; ha nincs ilyen, állítsd üresre. |
 
 3. Telepítsd. A kulcsokat soha ne tedd a repóba vagy a kliens kódjába.
@@ -52,8 +53,7 @@ Az ingyenes szintek feltételei változnak: élesítés előtt nézd meg az aktu
 - **Háztartástag eltávolítása:** nincs. Új meghívókód kérésével a régi kód érvénytelenné válik, de aki már csatlakozott, az a háztartásban marad, amíg a saját fiókját nem törli.
 - **Költségkorlát:** három keret véd: háztartásonként, IP-címenként és az egész szolgáltatásra (`AI_GLOBAL_DAILY_LIMIT`). Az Anthropic-fiók költési limitjét ettől függetlenül állítsd be, az a végső védelem.
 - **Modellnevek:** az alapértelmezett modellneveket éles hívással nem próbáltuk ki. Ha az első generálás hibát ad, a tárhely naplójában látszik az ok; a modellnév a környezeti változókkal cserélhető.
-- **Tartalombiztonsági fejléc:** az oldalak beágyazott szkriptet használnak, ezért a CSP engedi a beágyazott szkriptet. A felhasználótól származó szöveg sehol nem kerül HTML-ként az oldalba, de a szigorúbb beállításhoz a szkripteket külön fájlba kell tenni.
-- **Betűtípusok:** a Google Fonts szolgáltatásból töltődnek, ami a látogató IP-címét a Google-nek továbbítja. Ezt a tájékoztatóban fel kell tüntetni, vagy a betűket saját tárhelyről kell kiszolgálni.
+- **Összkeret kimerítése:** e-mail-megerősítés nélkül valaki sok fiókkal és több IP-címről elhasználhatja a napi összkeretet, és aznap senki nem tud generálni. Ez a költségplafon ára; az e-mail-megerősítés enyhíti.
 - **Kifli:** a kosártöltés az önálló alkalmazásban nincs bekötve. A `node scripts/kifli-probe.js` megmutatja, hogy a Kifli szervere enged-e saját alkalmazást regisztrálni.
 
 ## Helyi futtatás

@@ -32,9 +32,10 @@ async function verifyPassword(password, stored) {
   }
 }
 
-/* Rövid, visszafejthetetlen jelölő számlálókulcsokhoz, hogy személyes adat (e-mail cím, IP-cím) ne kerüljön a számlálók közé. */
-function fingerprint(value) {
-  return crypto.createHash("sha256").update(String(value)).digest("hex").slice(0, 32);
+/* Jelölő a számlálókulcsokhoz, hogy személyes adat (e-mail cím, IP-cím) ne kerüljön a számlálók közé.
+   Titkos kulccsal készül: a kulcs nélkül a jelölő találgatással sem feleltethető meg egy címnek. */
+function fingerprint(value, secret) {
+  return crypto.createHmac("sha256", secret).update(String(value)).digest("hex").slice(0, 32);
 }
 
 function newSessionToken() {

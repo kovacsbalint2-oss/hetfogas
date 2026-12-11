@@ -75,6 +75,8 @@ A modulok ebben a sorrendben épülnek egymásra (`src/js/`):
 - **Nyelvi modell:** a kliens csak szándékot és ellenőrzött adatot küld; a prompt a szerveren készül, a válasz hossza szándékonként korlátozott, és a kliens csak a szándéknak megfelelő alakú, ellenőrzött választ kapja vissza. Három napi keret véd: háztartásonként, IP-címenként és az egész szolgáltatásra.
 - **Tárolt állapot:** mentés előtt a szerver is ellenőrzi és normalizálja; ismeretlen mező nem kerül az adatbázisba, a jövőbeli időbélyeget a szerver órájához köti, a méretkorlát a tárolt alakra is érvényes.
 - **Korlátozás:** a sikertelen belépések cím és IP-cím páronként számítanak, így a találgató kizáródik, a fiók gazdája máshonnan továbbra is beléphet; elosztott találgatás ellen címenkénti plafon is van. A számlálók kulcsai lenyomatok, nem tartalmaznak e-mail címet vagy IP-címet.
+- **Számlálókulcsok:** titkos kulcsos lenyomatok (HMAC), így a kulcs nélkül találgatással sem feleltethetők meg címnek.
+- **Tartalombiztonsági szabály (CSP):** a webes kiadásban minden szkript külön fájl, a szabály tiltja a beágyazott szkriptet és minden külső forrást. A betűtípusok a saját tárhelyről jönnek.
 - **Látogató címe:** a szerver csak a megnevezett, a tárhely által beállított fejlécből fogadja el (`TRUSTED_IP_HEADER`).
 - **Fiókváltás egy böngészőben:** a böngészőben tárolt mentés háztartáshoz kötött; kijelentkezéskor, lejárt munkamenetnél és másik háztartásba belépve törlődik, így nem írhatja felül másik háztartás hetét.
 
@@ -103,10 +105,11 @@ Claude nélkül a mintahét, a hozzávalók, a rövid elkészítési lépések, 
 | `tests/server.test.js` | A szerver memóriabeli PostgreSQL-lel és utánzott modellel: regisztráció, belépés, lejárat, kérésvédelem, korlátozás és kizárás, háztartás és meghívó cseréje, állapot ellenőrzése, modellvégpontok, a három napi keret, a modellválasz ellenőrzése, jelszócsere, fióktörlés. |
 | `tests/http.test.js` | A HTTP-illesztő valódi kérésekkel a saját gépen: útvonalak, hibás és túl nagy törzs, a látogató címének megállapítása. |
 | `tests/web.test.js` | A webes kliens és a szerver együtt jsdomban: generálás, megosztás a háztartás két tagja között, fiókváltás egy böngészőben, kijelentkezés, jelszócsere, csere, beállítások, elfogyott keret. |
+| `tests/postgres.test.js` | A szerver valódi PostgreSQL-en, párhuzamos kérésekkel: létszámkorlát, egyidejű regisztráció, számlálók, napi keret. Csak megadott `TEST_DATABASE_URL` mellett fut (a CI-ban igen); a megadott adatbázist kiüríti. |
 | `tests/app.test.js` | Az összeállított alkalmazás jsdomban, utánzott Claude-, Kifli- és megosztott-tár képességekkel: árak, kosár, elavulás, generálás újrakéréssel, csere, visszajelzés és fókusz, sérült mentés, megosztás, beállítások, HTML-befecskendezés elleni védelem. |
 | `tests/screenshots.py` | Képernyőképek az alkalmazásról és a bemutatkozó oldalról a `tests/out` mappába (Playwright). |
 
-A tesztek nem hívnak valódi Kifli-, Claude- vagy Anthropic-szolgáltatást, és nem valódi PostgreSQL-en futnak (hanem annak memóriabeli utánzatán), ezért az élő integrációkat és az éles adatbázist nem igazolják.
+A tesztek nem hívnak valódi Kifli-, Claude- vagy Anthropic-szolgáltatást, ezért az élő integrációkat nem igazolják. Az adatbázisréteget a CI valódi PostgreSQL-en is futtatja; helyben a tesztek annak memóriabeli utánzatán mennek.
 
 ## Ismert korlátok
 
@@ -115,6 +118,10 @@ A tesztek nem hívnak valódi Kifli-, Claude- vagy Anthropic-szolgáltatást, é
 - A hétnek nincs naptári dátuma: a napok hétfőtől vasárnapig állnak, a „Ma este” a mai nap szerinti helyet mutatja.
 - A tápértékek becslések; az ételképek kategóriánkénti rajzok.
 - Az önálló webalkalmazásban nincs elfelejtett-jelszó visszaállítás, e-mail-megerősítés és háztartástag-eltávolítás.
-- Az önálló webalkalmazást éles tárhelyen, valódi PostgreSQL-lel és valódi Anthropic-hívással még senki nem futtatta; az alapértelmezett modellnevek sincsenek éles hívással kipróbálva.
+- Az önálló webalkalmazást éles tárhelyen és valódi Anthropic-hívással még senki nem futtatta; az alapértelmezett modellnevek sincsenek éles hívással kipróbálva. Az adatbázisréteg valódi PostgreSQL 16-on tesztelt.
+
+## Jogok
+
+A kód nem nyílt forráskódú: nincs hozzá felhasználási licenc, minden jog fenntartva. A kiszolgált betűtípusok (Bricolage Grotesque, Onest) az SIL Open Font License alatt állnak; a licencszövegük a kiadás `fonts/` mappájába kerül.
 - Az önálló webalkalmazásban nincs Kifli-bekötés.
 - Az adatkezelési tájékoztató tervezet, kitöltendő részekkel.

@@ -52,6 +52,7 @@ const noContent = (headers = {}) => ({ status: 204, headers, body: null });
 
 function createApp({ repo, llm, now = () => Date.now(), config = {}, log = console.error }) {
   const settings = { ...DEFAULT_CONFIG, ...config, limits: { ...DEFAULT_CONFIG.limits, ...(config.limits || {}) } };
+  if (!settings.counterSecret) throw new Error("A counterSecret beállítás kötelező (a számlálókulcsok titkos kulcsa).");
   // Ismeretlen címnél is elvégezzük a jelszóellenőrzés munkáját, hogy a válaszidő ne árulja el, létezik-e a fiók.
   // Lustán készül, hogy egy esetleges hiba ne kezeletlen ígéretként jelenjen meg induláskor.
   let dummyHash = null;
@@ -61,7 +62,7 @@ function createApp({ repo, llm, now = () => Date.now(), config = {}, log = conso
 
   function counterKey(name, subject) {
     const limit = settings.limits[name];
-    return `${name}:${security.fingerprint(subject)}:${Math.floor(now() / limit.windowMs)}`;
+    return `${name}:${security.fingerprint(subject, settings.counterSecret)}:${Math.floor(now() / limit.windowMs)}`;
   }
 
   async function countEvent(name, subject) {
@@ -276,45 +277,54 @@ function createApp({ repo, llm, now = () => Date.now(), config = {}, log = conso
     return answer;
   }
 
-  /* Szándékonként: a prompt (ellenőrzött bemenetből, mindig a szerveren), a modellszint, a válasz hosszkorlátja,
-     és a válasz ellenőrzése. A kliens nem küldhet tetszőleges szöveget a modellnek, és csak az adott szándéknak
+  const mealsIn = (raw) => (Array.isArray(raw) ? raw : raw && Array.isArray(raw.meals) ? raw.meals : []);
+
+  /* Szándékonként: a promptok (ellenőrzött bemenetből, mindig a szerveren; több prompt párhuzamosan fut),
+     a modellszint, a válaszok hosszkorlátja, és a válaszok ellenőrzése. A kliens nem küldhet tetszőleges szöveget a modellnek, és csak az adott szándéknak
      megfelelő, normalizált adatot kapja vissza, így a végpont nem használható általános modell-átjáróként. */
   const INTENTS = {
-    week: (body) => ({
-      prompt: Prompts.week(requireState(body), readProblems(body.problems)),
-      maxTokens: 8000,
-      shape: (raw) => {
-        const week = Domain.parseWeek({ sample: false, createdAt: now(), days: Array.isArray(raw) ? raw : raw && raw.days });
-        return week ? { days: week.days } : null;
-      },
-    }),
+    // A hét két fele (reggelik, vacsorák) külön kérésben, párhuzamosan készül, hogy a válasz beleférjen az időkorlátba.
+    week: (body) => {
+      const state = requireState(body);
+      const problems = readProblems(body.problems);
+      return {
+        prompts: SLOTS.map((slot) => Prompts.weekPart(state, slot, problems)),
+        maxTokens: 4500,
+        shape: (answers) => {
+          const meals = answers.map(mealsIn);
+          const days = Array.from({ length: DAYS_IN_WEEK }, (_, day) => Object.fromEntries(SLOTS.map((slot, part) => [slot, meals[part][day]])));
+          const week = Domain.parseWeek({ sample: false, createdAt: now(), days });
+          return week ? { days: week.days } : null;
+        },
+      };
+    },
     swap: (body) => {
       if (!Number.isInteger(body.dayIndex) || body.dayIndex < 0 || body.dayIndex >= DAYS_IN_WEEK || !SLOTS.includes(body.slot)) throw new HttpError(400, "bad-input");
       return {
-        prompt: Prompts.swap(requireState(body), body.dayIndex, body.slot, readProblems([body.problem || ""])[0]),
+        prompts: [Prompts.swap(requireState(body), body.dayIndex, body.slot, readProblems([body.problem || ""])[0])],
         maxTokens: 1500,
-        shape: (raw) => Domain.parseMeal(raw),
+        shape: ([raw]) => Domain.parseMeal(raw),
       };
     },
     steps: (body) => ({
-      prompt: Prompts.steps(requireMeal(body.meal)),
+      prompts: [Prompts.steps(requireMeal(body.meal))],
       tier: "quick",
       maxTokens: 800,
-      shape: (raw) => ({ steps: Domain.parseSteps(raw) || [] }),
+      shape: ([raw]) => ({ steps: Domain.parseSteps(raw) || [] }),
     }),
     guide: (body) => ({
-      prompt: Prompts.guide(requireMeal(body.meal), Domain.parseSettings(body.settings)),
+      prompts: [Prompts.guide(requireMeal(body.meal), Domain.parseSettings(body.settings))],
       maxTokens: 2500,
-      shape: (raw) => ({ steps: Domain.parseGuide(raw) || [] }),
+      shape: ([raw]) => ({ steps: Domain.parseGuide(raw) || [] }),
     }),
     nutrition: (body) => {
       if (!Array.isArray(body.meals) || !body.meals.length || body.meals.length > MEALS_PER_WEEK) throw new HttpError(400, "bad-input");
       const meals = body.meals.map(requireMeal);
       return {
-        prompt: Prompts.nutrition(meals, Domain.parseSettings(body.settings)),
+        prompts: [Prompts.nutrition(meals, Domain.parseSettings(body.settings))],
         tier: "quick",
         maxTokens: 1500,
-        shape: (raw) => nutritionAnswer(raw, meals.length),
+        shape: ([raw]) => nutritionAnswer(raw, meals.length),
       };
     },
   };
@@ -327,8 +337,8 @@ function createApp({ repo, llm, now = () => Date.now(), config = {}, log = conso
     await countAgainstLimit("aiPerIp", request.ip, "quota");
     await countAgainstLimit("aiGlobal", "all", "quota");
     try {
-      const raw = await llm.askJson(intent.prompt, { tier: intent.tier, maxTokens: intent.maxTokens });
-      return json(200, { result: intent.shape(raw) });
+      const answers = await Promise.all(intent.prompts.map((prompt) => llm.askJson(prompt, { tier: intent.tier, maxTokens: intent.maxTokens })));
+      return json(200, { result: intent.shape(answers) });
     } catch (error) {
       if (!(error instanceof LlmError)) throw error;
       log("Nyelvimodell-hiba:", error.message); // üzemeltetői jelzés (rossz kulcs, ismeretlen modell, időtúllépés); személyes adat nincs benne

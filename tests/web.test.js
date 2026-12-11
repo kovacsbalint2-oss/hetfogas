@@ -3,19 +3,23 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { JSDOM } = require("jsdom");
-const { build } = require("../build.js");
+const { webFiles } = require("../build.js");
 const { createApp } = require("../server/app.js");
 const { createRepo } = require("../server/repo.js");
 const { createMemoryPool } = require("../server/dev.js");
 const { createFakeLlm } = require("../server/fake-llm.js");
 const { until } = require("./helpers.js");
 
-const WEB_HTML = build("web").replace(/<link rel="stylesheet"[^>]*>/, "");
+// A webes kiadásban a szkript külön fájl; a jsdom nem tölt le erőforrást, ezért a teszthez visszaágyazzuk.
+const WEB_FILES = webFiles();
+const WEB_HTML = WEB_FILES["app/index.html"]
+  .replace(/<link rel="stylesheet"[^>]*>/, "")
+  .replace('<script src="/assets/app.js"></script>', () => `<script>${WEB_FILES["assets/app.js"]}</script>`);
 const PASSWORD = "nagyon-titkos-jelszo";
 
 function createServer(config = {}) {
   const llm = createFakeLlm();
-  const app = createApp({ repo: createRepo(createMemoryPool()), llm, config: { secureCookies: false, ...config } });
+  const app = createApp({ repo: createRepo(createMemoryPool()), llm, config: { secureCookies: false, counterSecret: "teszt-kulcs", ...config } });
   return { app, llm };
 }
 
@@ -88,7 +92,7 @@ test("web: új hét a szerveren keresztül készül, és a háztartás másik ta
   const anna = await openApp(server, "anna@pelda.hu");
   anna.byId("gen").click();
   await until(() => anna.meals()[0].querySelector("h3").textContent.includes("1. változat"), "új hét");
-  assert.equal(server.llm.calls.filter((call) => call.prompt.includes("heti étrendet")).length, 1);
+  assert.equal(server.llm.calls.filter((call) => call.prompt.includes("hétre 7 ételt")).length, 2, "egy új hét két párhuzamos kérés");
   await anna.window.__hetfogas.Store.refresh();
 
   const inviteCode = (await anna.callServer("GET", "/me")).body.household.inviteCode;
@@ -199,4 +203,24 @@ test("web: a kliens kódjában nincsenek promptok és Claude-képesség híváso
   assert.ok(!WEB_HTML.includes("Állíts össze egy heti étrendet"), "a prompt szövege csak a szerveren van");
   assert.ok(!WEB_HTML.includes("window.claude"));
   assert.ok(WEB_HTML.includes("/ai/"));
+});
+
+test("web: a kiadott oldalakban nincs beágyazott szkript és külső erőforrás, a tartalombiztonsági szabály ezt ki is kényszeríti", () => {
+  const pages = Object.entries(WEB_FILES).filter(([name]) => name.endsWith(".html"));
+  assert.equal(pages.length, 4);
+  for (const [name, html] of pages) {
+    assert.ok(!/<script(?![^>]*\ssrc=)/.test(html), name + ": beágyazott szkript");
+    assert.ok(!/\son[a-z]+\s*=\s*["']/.test(html), name + ": beágyazott eseménykezelő");
+    assert.ok(!/(src|href)="https?:\/\/fonts\./.test(html), name + ": külső betűtípus");
+    for (const [, src] of html.matchAll(/<script src="\/([^"]+)"/g)) assert.ok(WEB_FILES[src], name + ": hiányzó szkript " + src);
+    for (const [, href] of html.matchAll(/<link rel="stylesheet" href="\/([^"]+)"/g)) assert.ok(WEB_FILES[href], name + ": hiányzó stíluslap " + href);
+  }
+  for (const [, file] of WEB_FILES["fonts/fonts.css"].matchAll(/url\(([^)]+)\)/g)) assert.ok(WEB_FILES["fonts/" + file], "hiányzó betűfájl " + file);
+
+  const headers = Object.fromEntries(require("../vercel.json").headers[0].headers.map((header) => [header.key, header.value]));
+  const policy = Object.fromEntries(headers["Content-Security-Policy"].split(";").map((part) => part.trim().split(/\s+(.*)/).slice(0, 2)));
+  assert.equal(policy["script-src"], "'self'");
+  assert.equal(policy["font-src"], "'self'");
+  assert.equal(policy["connect-src"], "'self'");
+  assert.ok(!headers["Content-Security-Policy"].includes("http"), "a szabály nem enged külső forrást");
 });

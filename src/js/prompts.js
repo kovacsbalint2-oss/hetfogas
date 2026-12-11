@@ -44,13 +44,27 @@ const Prompts = (() => {
     ].join("\n");
   }
 
+  const DINNER_VARIETY = `${DINNER_RULES} Ugyanaz a fő fehérje ne ismétlődjön két egymást követő vacsoránál.`;
+  const correctionFor = (violations) => (violations.length ? `\nAz előző javaslatod hibái, ezeket javítsd: ${asData(violations)}` : "");
+
   function week(state, previousViolations) {
-    const correction = previousViolations.length ? `\nAz előző javaslatod hibái, ezeket javítsd: ${asData(previousViolations)}` : "";
     return [
       "Állíts össze egy heti étrendet: 7 reggeli és 7 vacsora, hétfőtől vasárnapig, magyarul.",
       familyBrief(state),
-      `- ${DINNER_RULES} Ugyanaz a fő fehérje ne ismétlődjön két egymást követő vacsoránál. Ne legyen két azonos étel.${correction}`,
+      `- ${DINNER_VARIETY} Ne legyen két azonos étel.${correctionFor(previousViolations)}`,
       `Válasz kizárólag JSON: {"days":[{"breakfast":${MEAL_FORMAT},"dinner":${MEAL_FORMAT}}]} pontosan 7 nappal.`,
+    ].join("\n");
+  }
+
+  /* A hét egyik fele (csak a reggelik vagy csak a vacsorák). A szerver a két felet párhuzamosan kéri,
+     így a generálás fele annyi ideig tart, és belefér a tárhely időkorlátjába. */
+  function weekPart(state, slot, previousViolations) {
+    const rules = slot === "dinner" ? DINNER_VARIETY : "A reggelik legyenek változatosak.";
+    return [
+      `Állíts össze egy hétre 7 ételt, hétfőtől vasárnapig, magyarul. Étkezés: ${SLOT_LABEL[slot]}.`,
+      familyBrief(state),
+      `- ${rules} Ne legyen két azonos étel.${correctionFor(previousViolations)}`,
+      `Válasz kizárólag JSON: {"meals":[${MEAL_FORMAT}]} pontosan 7 étellel.`,
     ].join("\n");
   }
 
@@ -116,5 +130,5 @@ const Prompts = (() => {
     ].join("\n");
   }
 
-  return { guide, nutrition, productChoice, steps, swap, week };
+  return { guide, nutrition, productChoice, steps, swap, week, weekPart };
 })();

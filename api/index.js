@@ -1,6 +1,7 @@
 /* Belépési pont a Vercelen: a vercel.json átírási szabálya minden /api/* kérést ide irányít. A kapcsolatkészlet és az alkalmazás
    a függvénypéldány élettartamára jön létre, a kérések között megmarad. */
 
+const crypto = require("node:crypto");
 const { Pool } = require("pg");
 const { createApp } = require("../server/app.js");
 const { createRepo } = require("../server/repo.js");
@@ -19,7 +20,8 @@ let handler;
 
 function getHandler() {
   if (!handler) {
-    const pool = new Pool({ connectionString: requireEnv("DATABASE_URL"), max: 3 });
+    const databaseUrl = requireEnv("DATABASE_URL");
+    const pool = new Pool({ connectionString: databaseUrl, max: 3 });
     // Egy tétlen kapcsolat megszakadása kiszolgáló nélküli környezetben gyakori; kezelő nélkül leállítaná a folyamatot.
     pool.on("error", (error) => console.error("Adatbázis-kapcsolati hiba:", error.message));
     const llm = createAnthropicLlm({
@@ -36,7 +38,10 @@ function getHandler() {
     }
     // A Vercel a saját proxyja mögött futtatja a függvényt, és ezt a fejlécet maga állítja be. Más tárhelyen állítsd át vagy hagyd üresen.
     const ipHeader = (process.env.TRUSTED_IP_HEADER ?? "x-forwarded-for").toLowerCase() || null;
-    handler = createNodeHandler(createApp({ repo: createRepo(pool), llm, config: { limits } }), { ipHeader });
+    // A számlálókulcsok titkos kulcsa. Ha nincs külön megadva, az adatbázis címéből származtatjuk: az is titkos, és minden
+    // függvénypéldányban ugyanaz, ami kell ahhoz, hogy a példányok ugyanazokat a számlálókat lássák.
+    const counterSecret = process.env.COUNTER_SECRET || crypto.createHash("sha256").update("hetfogas-counters:" + databaseUrl).digest("hex");
+    handler = createNodeHandler(createApp({ repo: createRepo(pool), llm, config: { limits, counterSecret } }), { ipHeader });
   }
   return handler;
 }
